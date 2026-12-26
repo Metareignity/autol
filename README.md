@@ -1,16 +1,46 @@
-# AutoL (`edsc`)
+![AutoL — The Deterministic Runtime for Autonomous Enterprises](docs/assets/autol-banner.svg)
 
-**AutoL** is a headless, deterministic Enterprise Design Language (**EDL**) compiler, Colored Timed Stochastic Petri Net (**CTSPN**) simulation microkernel, and zero-trust enterprise integration gateway written in Rust.
+# AutoL — The Deterministic Runtime for Autonomous Enterprises
 
-Model an enterprise's ledgers, workflows, AI/human/machine actors, separation-of-duties rules, and external integrations in a single `.edl` file — then **statically verify it, simulate it, pack auditor evidence, and run it as a fail-closed headless daemon**.
+[![CI](https://github.com/Metareignity/autol/actions/workflows/ci.yml/badge.svg)](https://github.com/Metareignity/autol/actions/workflows/ci.yml)
+![Core License: Apache-2.0](https://img.shields.io/badge/core-Apache--2.0-10B981?style=flat-square)
+![Platform License: FSL-1.1-Apache-2.0](https://img.shields.io/badge/platform-FSL--1.1--Apache--2.0-6366F1?style=flat-square)
+![Rust](https://img.shields.io/badge/rust-stable-0EA5E9?style=flat-square&logo=rust&logoColor=white)
+![Unsafe Code](https://img.shields.io/badge/unsafe_code-forbidden-059669?style=flat-square)
+![Interface](https://img.shields.io/badge/interface-100%25_headless-475569?style=flat-square)
 
-- **Strictly headless:** Interact via the `edsc` CLI or REST/JSON and MCP control plane — zero HTML, CSS, or frontend UI in this repository.
-- **Deterministic & safe:** Replay-pure state transitions (`edl-kernel`, `edl-runtime`), Arena-indexed Petri nets, and `#![forbid(unsafe_code)]` across all 23 non-FFI crates (only two scoped Windows `SetConsoleCtrlHandler` blocks exist in `edsc-cli`).
-- **Split licensing:** OSI-approved **`Apache-2.0`** language/compiler core + Fair Source **`FSL-1.1-Apache-2.0`** platform (each release converts to `Apache-2.0` after 2 years).
+**Write an enterprise once in EDL. Verify its invariants before deployment. Simulate it across parallel timelines. Run it as a fail-closed, replay-pure Rust daemon.**
 
 ---
 
-## What EDL Looks Like
+**Jump to:** [Why AutoL](#why-autol) · [See EDL](#see-edl-in-10-seconds) · [Quickstart](#try-it-in-2-minutes-offline-zero-keys) · [Live Daemon](#boot--smoke-check-the-live-control-plane) · [CLI Reference](#cli-reference) · [Architecture](#architecture) · [Licensing](#licensing) · [Status & Limits](#status--limitations)
+
+---
+
+## Why AutoL
+
+AI agents, workflows, and ledgers usually drift because rules live in prompts, spreadsheets, and scattered glue code. **AutoL** compiles the entire operating model — **linear money/resource ledgers, state machines, AI/human/machine roles, separation-of-duties constitutions, and external integrations** — into one mathematically deterministic microkernel:
+
+```mermaid
+flowchart LR
+    A["1. Model (.edl)"] --> B["2. Static Proof (check)"]
+    B --> C["3. Simulate (sim / sim-world)"]
+    C --> D["4. Run (daemon --production)"]
+    D --> E["5. Evidence (compliance-pack)"]
+```
+
+| Pillar | What It Enforces |
+|---|---|
+| **Compiler-Grade Guardrails** | 20-pass static checker refuses broken conservation, dead-end states, missing escalations, wildcard AI treasury access, missing `!revoke_on`, and `audit_sep` violations before anything runs. |
+| **Replay-Pure Microkernel** | Arena-indexed Colored Timed Stochastic Petri Net (**CTSPN**) engine (`edl-kernel`, `edl-runtime`) with journaled mutations, WAL crash recovery, and Raft replication (`edl-raft`). |
+| **Zero-Trust Gateway & MCP** | Untrusted ingress membrane, HMAC verification, idempotency WAL, fail-closed JWT/RBAC, SSRF DNS pinning, and bounded HTTP/stdio MCP transports (`edl-gateway`, `edl-auth`). |
+| **Proof-Carrying Compliance** | Hash-chained Ed25519-signed WORM audit journal (`edl-compliance`), per-subject envelope encryption & crypto-shredding (`edl-kms`), and multi-framework auditor evidence packs. |
+| **Strictly Headless** | Operated entirely via CLI, REST/JSON, and MCP — zero frontend, HTML, CSS, or UI code in this repository. |
+| **Memory Safety** | `#![forbid(unsafe_code)]` across all 23 non-FFI crates *(only two scoped Windows `SetConsoleCtrlHandler` blocks exist in `edsc-cli`)*. |
+
+---
+
+## See EDL in 10 Seconds
 
 Excerpt adapted from [examples/micro_software_corp.edl](examples/micro_software_corp.edl):
 
@@ -51,78 +81,76 @@ Excerpt adapted from [examples/micro_software_corp.edl](examples/micro_software_
 }
 ```
 
-The compiler rejects designs that break linear resource conservation, leave dead-end states, lack escalation paths, violate `audit_sep` independence, omit offboarding revocation (`!revoke_on`), or give AI seats wildcard treasury access.
-
 ---
 
-## Try It in 2 Minutes (Offline, Zero API Keys Required)
+## Try It in 2 Minutes (Offline, Zero Keys)
 
-Everything in this walkthrough runs locally on a fresh clone with **no Docker, no API keys, and no external connector catalog**.
+Every command below runs locally on a fresh clone with **no Docker, no API keys, and no external connector catalog**.
 
 ### Prerequisites
 - Rust stable toolchain (`cargo`, `rustc`, `clippy`)
 - ~5–8 GB free disk space for compiling dependencies (`wasmtime` / `cranelift`)
-- Optional: `cargo-audit` for dependency advisory scanning
+- Optional: `cargo-audit` for advisory scanning
 
-### 1. Build (or install) `edsc`
+### 1. Build or Install
 
 ```bash
-# Option A: Build locally
+# Option A: Build in place
 cargo build -p edsc-cli
 # Linux/macOS binary: ./target/debug/edsc
 # Windows binary:     .\target\debug\edsc.exe
 
-# Option B: Install `edsc` onto your PATH
+# Option B: Install onto PATH
 cargo install --path crates/edsc-cli
 ```
 
-> **Low-disk / Windows tip:** Set `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, and `CARGO_PROFILE_TEST_DEBUG=0` when running full workspace builds/tests to keep `target/` small and avoid MSVC `LNK1140` PDB limits.
+> **Windows / low-disk tip:** Set `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, and `CARGO_PROFILE_TEST_DEBUG=0` for full workspace builds/tests to keep `target/` small and avoid MSVC `LNK1140` PDB limits.
 
 ### 2. Scaffold, Verify, Simulate & Pack Evidence
-
-Replace `edsc` with `./target/debug/edsc` (Bash) or `.\target\debug\edsc.exe` (PowerShell) if you skipped `cargo install`:
 
 ```bash
 # Scaffold a verified starter enterprise (.edl, mcp_upstreams.json, .env.connectors.example)
 edsc init AcmeCorp --preset saas --output-dir ./acme-demo
 edsc check ./acme-demo/acmecorp.edl
 
-# Format the starter file canonically, then verify formatting
+# Format canonically and verify formatting
 edsc fmt ./acme-demo/acmecorp.edl
 edsc fmt ./acme-demo/acmecorp.edl --check
 
-# Verify the full reference design
+# Verify the full reference enterprise design
 edsc check examples/autosaas_micro_1k.edl
 
 # Inspect org hierarchy, actors, teams, reporting lines, and scopes
 edsc hierarchy examples/autosaas_micro_1k.edl
 
-# Run a parallel Monte Carlo simulation (100 timelines over 30 simulated days)
+# Run a parallel Monte Carlo simulation (100 timelines × 30 simulated days)
 edsc sim examples/autosaas_micro_1k.edl --runs 100 --days 30
 
-# Generate and verify a multi-framework compliance evidence pack (OSCAL SSP, matrix, drafts)
+# Generate and verify a multi-framework compliance evidence pack
 edsc compliance-pack examples/autosaas_micro_1k.edl --out target/compliance_pack
 edsc verify-pack target/compliance_pack --allow-unsigned
 ```
 
-### 3. Run the End-to-End Black-Box Staging Demo (`sim-world`)
+### 3. Black-Box Staging Simulation (`sim-world`)
 
-`sim-world` spawns a real `edsc daemon --production` process against a local fault-injecting mock world server and verifies fail-closed auth (`401`), HMAC tamper rejection (`401`/`403`), webhook replay deduplication (`409`), outbox retries through `503` outages, and mid-run `SIGKILL` WAL crash recovery:
+`sim-world` spawns a real `--production` daemon against a local fault-injecting mock server and verifies fail-closed auth (`401`), HMAC tamper rejection (`401`/`403`), replay deduplication (`409`), outbox retries through `503` outages, and mid-run `SIGKILL` WAL crash recovery:
 
 ```bash
 edsc sim-world examples/autosaas_micro_1k.edl --events-per-route 2 --seed 42
 ```
 
-### 4. Boot & Smoke-Check the Live Control Plane
+---
+
+## Boot & Smoke-Check the Live Control Plane
 
 ```bash
 # 1. Generate Ed25519 steward keys, OIDC secret, mesh key, webhook HMAC secrets, and live.env
 edsc bootstrap examples/autosaas_micro_1k.edl --data-dir data/live
 
-# 2. Check prerequisites (add LLM API key(s) or EDSC_ENABLE_CLI_AGENTS=1 to data/live/live.env for --strict to pass)
+# 2. Check prerequisites (add LLM API key(s) or EDSC_ENABLE_CLI_AGENTS=1 to data/live/live.env for --strict)
 edsc preflight examples/autosaas_micro_1k.edl --data-dir data/live --strict
 
-# 3. Start the strict production daemon (requires explicit secrets from live.env)
+# 3. Start the hardened production daemon
 edsc daemon examples/autosaas_micro_1k.edl \
   --production \
   --data-dir data/live \
@@ -130,7 +158,7 @@ edsc daemon examples/autosaas_micro_1k.edl \
   --port 8080
 ```
 
-Smoke-check the running daemon:
+Verify live endpoints:
 
 ```bash
 curl -fsS http://127.0.0.1:8080/healthz
@@ -140,7 +168,7 @@ curl -fsS http://127.0.0.1:8080/metrics | head -n 20
 curl -i -X POST http://127.0.0.1:8080/api/v1/tokens/inject -d '{}'
 ```
 
-### 5. Run Repo Verification Checks (Matches CI)
+### Repository Verification (Matches CI)
 
 ```bash
 cargo check --workspace
@@ -149,21 +177,27 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo audit
 ```
 
-Advisory exceptions (with explicit justification and removal criteria) live in [.cargo/audit.toml](.cargo/audit.toml).
+---
+
+## Architecture
+
+![AutoL 24-Crate Layered Architecture and Split Licensing](docs/assets/autol-architecture.svg)
+
+Dependencies flow strictly inward. Inner crates (`edl-ast`, `edl-parser`, `edl-checker`, `edl-ir`, `edl-linker`, `edl-kernel`) contain zero HTTP, async runtime, or networking dependencies. See [AGENTS.md](AGENTS.md) and [MATHEMATICAL_AXIOMS.md](MATHEMATICAL_AXIOMS.md) for formal invariants.
 
 ---
 
-## CLI Command Reference (35 Subcommands)
+## CLI Reference
 
-Run `edsc --help` or `edsc <command> --help` for full flags.
+Run `edsc --help` or `edsc <command> --help` for flags across all **35 subcommands**:
 
-| Category | Commands |
+| Category | Subcommands |
 |---|---|
-| **Design & Compile** | `init`, `check`, `fmt`, `build`, `build-bundle`, `sdk` (Python/TypeScript), `lsp` |
-| **Simulate & Inspect** | `sim`, `sim-world`, `report`, `hierarchy`, `tasks`, `competency`, `chaos` *(prototype)*, `perfection-test` *(heuristic)* |
-| **Operate & Deploy** | `bootstrap`, `preflight`, `daemon` *(alias: `studio`)*, `run`, `wal-repair`, `workspace`, `sign-decision`, `telemetry`, `operator`, `gitea-sync`, `simulate-payments` |
-| **Compliance & Security** | `audit`, `ai-act`, `compliance-pack`, `verify-pack`, `host-audit` |
-| **AI Agents & MCP** | `agent-mcp`, `mcp`, `designer-mcp`, `connectors` |
+| **Design & Compile** | `init` · `check` · `fmt` · `build` · `build-bundle` · `sdk` *(Python/TypeScript)* · `lsp` |
+| **Simulate & Inspect** | `sim` · `sim-world` · `report` · `hierarchy` · `tasks` · `competency` · `chaos` *(prototype)* · `perfection-test` *(heuristic)* |
+| **Operate & Deploy** | `bootstrap` · `preflight` · `daemon` *(alias: `studio`)* · `run` · `wal-repair` · `workspace` · `sign-decision` · `telemetry` · `operator` · `gitea-sync` · `simulate-payments` |
+| **Compliance & Security** | `audit` · `ai-act` · `compliance-pack` · `verify-pack` · `host-audit` |
+| **AI Agents & MCP** | `agent-mcp` · `mcp` · `designer-mcp` · `connectors` |
 
 ---
 
@@ -171,100 +205,70 @@ Run `edsc --help` or `edsc <command> --help` for full flags.
 
 | Path | Description |
 |---|---|
-| [templates/saas_company.edl](templates/saas_company.edl) | Clean SaaS company starter template (with `saas_company.substrate.json`) |
+| [templates/saas_company.edl](templates/saas_company.edl) | Clean SaaS starter template (paired with `saas_company.substrate.json`) |
 | [examples/micro_software_corp.edl](examples/micro_software_corp.edl) | Compact 82-line software corp with `audit_sep` and revenue settlement |
 | [examples/genesis_micro_corp/genesis.edl](examples/genesis_micro_corp/genesis.edl) | Minimal genesis enterprise |
 | [examples/autosaas_micro_1k.edl](examples/autosaas_micro_1k.edl) | Full reference enterprise model used by CI, `sim-world`, and quickstart |
+| [examples/heterogeneous_fleet.edl](examples/heterogeneous_fleet.edl) | Multi-driver AI fleet topology |
 | [examples/fractal_conglomerate.edl](examples/fractal_conglomerate.edl) | Multi-tier nested `@holon` conglomerate |
-| [examples/alphabet_inc.edl](examples/alphabet_inc.edl) | Fictionalized synthetic large-scale benchmark (not affiliated with Alphabet Inc. / Google LLC) |
+| [examples/alphabet_inc.edl](examples/alphabet_inc.edl) | Fictionalized synthetic scale benchmark *(not affiliated with Alphabet Inc. / Google LLC)* |
 
 ---
 
-## AI Agent Integration & Skill Package
+## AI Agent Integration & External Connectors
 
-AutoL ships a progressive-disclosure MCP + skill bundle in [skill/autol-enterprise/](skill/autol-enterprise/README.md) compatible with Antigravity, Claude Code, Codex CLI, Cursor, and Gemini CLI:
+### Skill & MCP Bundle
+AutoL ships a progressive-disclosure skill + MCP bundle in [skill/autol-enterprise/](skill/autol-enterprise/README.md) for **Antigravity**, **Claude Code**, **Codex CLI**, **Cursor**, and **Gemini CLI**:
+- `edsc agent-mcp` — scaffold, verify, search/onboard external connectors, run `sim-world`, and bootstrap.
+- `edsc mcp <file.edl> --upstreams mcp_upstreams.json` — lazy worker MCP multiplexer keeping external catalogs behind `mcp_tool_search`.
+- `edsc designer-mcp` — isolated Pure Designer MCP server for typed edits and verified bundle compilation.
 
-- `edsc agent-mcp` — unified stdio MCP server for scaffolding, verification, external connector search/onboarding, `sim-world`, and bootstrap.
-- `edsc mcp <file.edl> --upstreams mcp_upstreams.json` — lazy worker MCP multiplexer keeping external tool catalogs behind `mcp_tool_search`.
-- `edsc designer-mcp` — isolated Pure Designer MCP server for typed edits and bundle compilation.
+### Opt-In External Connector Catalogs
+This public repo does **not** bundle proprietary or large third-party connector catalogs or endpoint resolver tables. Mount your own at runtime:
 
----
+| Environment Variable | Purpose |
+|---|---|
+| `EDSC_CONNECTORS_CATALOG` | Path to a sharded JSONL connector catalog `manifest.json` (loaded lazily on demand) |
+| `EDSC_CONNECTOR_RESOLVER_DIR` | Directory containing external endpoint resolver tables (`connector_targets.{idx,dat}`) |
+| `EDSC_CONNECTOR_PROXY_URL` | Remote proxy URL for connector resolution |
 
-## Licensing at a Glance
-
-See [LICENSE](LICENSE) and each crate's `Cargo.toml` for the authoritative license:
-
-| Tier | License | Crates |
-|---|---|---|
-| **EDL Language, Parser, Static Checker & IR** | [`Apache-2.0`](LICENSE-APACHE) (Open Source) | `edl-ast`, `edl-parser`, `edl-checker`, `edl-ir` |
-| **Runtime, Gateway, Compliance, Operator & CLI** | [`FSL-1.1-Apache-2.0`](LICENSE-FSL-1.1-Apache-2.0) (Fair Source) | Remaining 20 workspace crates (incl. `edl-linker`, `edl-kernel`, `edl-runtime`, `edl-gateway`, `edl-compliance`, `edsc-operator`, `edsc-cli`) |
-
-> **Note:** `FSL-1.1-Apache-2.0` is **Fair Source**, not OSI-approved open source. It permits free internal production use, research, education, and professional services, while prohibiting competing commercial hosted/managed products until the second anniversary of each release (when that release irrevocably converts to `Apache-2.0`).
-
-Managed/hosted cloud infrastructure and live enterprise designs live in separate private repositories. Trademark usage is governed by [TRADEMARKS.md](TRADEMARKS.md). Pattern acknowledgments are listed in [NOTICE](NOTICE).
+Without an external catalog mounted, builds and `cargo test --workspace` pass cleanly (catalog-wide matrix tests automatically skip with `[SKIP]`).
 
 ---
 
-## Architecture (24 Crates, 5 Strict Inward Layers)
+## Self-Hosting & Containers
 
-```text
-Layer 4 — Composition Root & Orchestration
-  edsc-cli, edsc-operator
-
-Layer 3 — Enterprise Gateway, Zero-Trust Ports & Compliance
-  edl-gateway, edl-auth, edl-kms, edl-compliance, edl-proto, edl-telemetry, edl-drivers
-
-Layer 2 — Distributed Supervision, Durability & Chaos
-  edl-runtime, edl-storage, edl-raft, edl-chaos, edl-wasm-guard
-
-Layer 1 — Designer Compiler Plane, Deterministic Kernel & Assurance
-  edl-designer, edl-kernel, edl-controllers, edl-proof, edl-judges, edl-linker, edl-checker, edl-ir
-
-Layer 0 — Pure Syntax & AST
-  edl-ast, edl-parser
-```
-
-Dependencies strictly flow inward (Layer *N* may only depend on Layer < *N*). Inner crates (`edl-ast`, `edl-parser`, `edl-checker`, `edl-ir`, `edl-linker`, `edl-kernel`) contain no HTTP, async runtime, or networking dependencies. See [AGENTS.md](AGENTS.md) and [MATHEMATICAL_AXIOMS.md](MATHEMATICAL_AXIOMS.md) for full invariants.
+- [Dockerfile.enterprise](Dockerfile.enterprise) — non-root, pinned multi-stage image; external installers disabled by default (`INSTALL_AGY=0`); supports `GITEA_MCP_SHA256` checksum verification.
+- [docker-compose.enterprise.yaml](docker-compose.enterprise.yaml) — loopback-bound local stack with required explicit secrets (zero default keys).
+- **KMS providers** supported by `edsc daemon --kms-provider`: `local`, `vault`, `aws`, `gcp`, and `azure`.
 
 ---
 
-## External Connector Catalogs & Resolver Tables
+## Licensing
 
-This public repository does **not** bundle proprietary or large third-party connector catalogs or upstream endpoint tables. To attach your own catalog or resolver at runtime:
+Authoritative licenses are declared in [LICENSE](LICENSE) and each crate's `Cargo.toml`:
 
-- `EDSC_CONNECTORS_CATALOG=/path/to/catalog/manifest.json` — loads a sharded JSONL connector catalog manifest lazily on demand.
-- `EDSC_CONNECTOR_RESOLVER_DIR=/path/to/resolver` — mounts external endpoint resolver tables (`connector_targets.{idx,dat}`).
-- `EDSC_CONNECTOR_PROXY_URL=https://...` — delegates connector resolution to a remote proxy.
+| Tier | License | Classification | Crates |
+|---|---|---|---|
+| **Language, Parser, Checker & IR** | [`Apache-2.0`](LICENSE-APACHE) | OSI Open Source | `edl-ast`, `edl-parser`, `edl-checker`, `edl-ir` |
+| **Runtime, Gateway, Compliance, Operator & CLI** | [`FSL-1.1-Apache-2.0`](LICENSE-FSL-1.1-Apache-2.0) | Fair Source | Remaining 20 crates *(converts irrevocably to `Apache-2.0` two years after each release)* |
 
-Without an external catalog mounted, `edsc` and `cargo test --workspace` still build and pass cleanly; catalog-wide matrix tests automatically skip with `[SKIP]` unless `EDSC_CONNECTORS_CATALOG` is set.
+> `FSL-1.1-Apache-2.0` is **Fair Source**, not OSI-approved open source: free for internal production use, research, education, and professional services; competing commercial hosted/managed products are restricted until each release's second anniversary.
 
----
-
-## Container & Self-Hosting
-
-A non-root, pinned multi-stage container definition is provided in [Dockerfile.enterprise](Dockerfile.enterprise) alongside an optional loopback-bound local stack in [docker-compose.enterprise.yaml](docker-compose.enterprise.yaml).
-
-- External installer scripts in `Dockerfile.enterprise` are disabled by default (`INSTALL_AGY=0`); pass `--build-arg GITEA_MCP_SHA256=<sha256>` to verify the `gitea-mcp` tarball checksum during image builds.
-- Production deployments require explicit secrets (no default keys or passwords are shipped).
-- KMS providers supported by `edsc daemon --kms-provider`: `local`, `vault`, `aws`, `gcp`, and `azure`.
+Managed/hosted cloud infrastructure and live enterprise designs live in separate private repositories. Trademarks are governed by [TRADEMARKS.md](TRADEMARKS.md). Pattern acknowledgments are listed in [NOTICE](NOTICE).
 
 ---
 
-## Honest Status & Limitations
+## Status & Limitations
 
-- **Heuristics vs proofs:** `edl-judges` (`edsc perfection-test`) runs graph/AST **heuristics**, not formal proofs. Formal model checking lives in `edl-proof`.
+- **Heuristics vs proofs:** `edl-judges` (`perfection-test`) runs AST/IR **heuristics**, not formal proofs. Model checking lives in `edl-proof`.
 - **Chaos prototype:** `edsc chaos` is an in-process simulated fault-injection prototype with a history checker — not a multi-node Jepsen test suite.
-- **Compliance packs:** `edsc audit`, `edsc ai-act`, and `edsc compliance-pack` emit technical auditor **evidence**, never CPA/SOC 2 attestations or legal certifications.
-- **Multi-node caveats:** While Raft replicates kernel WAL batches, checkpoints, subject vaults, and side-WALs, `workspaces/`, hot-swaps (`active_enterprise.edl`, `evolution_trials.jsonl`, `design_sync.json`), and stateful CLI auth dirs remain node-local. Keep `EDSC_RAFT_PORT` strictly on a private VPC/mesh (see [SECURITY.md](SECURITY.md)).
-- **No frontend UI:** This repository is intentionally 100% headless.
+- **Compliance evidence:** `edsc audit`, `edsc ai-act`, and `edsc compliance-pack` emit technical auditor **evidence**, never CPA/SOC 2 attestations or legal certifications.
+- **Multi-node caveats:** Raft replicates kernel WAL batches, checkpoints, subject vaults, and side-WALs; `workspaces/`, hot-swaps (`active_enterprise.edl`, `evolution_trials.jsonl`, `design_sync.json`), and stateful CLI auth dirs remain node-local. Keep `EDSC_RAFT_PORT` strictly on a private VPC/mesh (see [SECURITY.md](SECURITY.md)).
+- **Security exceptions:** Justified advisory exceptions live in [.cargo/audit.toml](.cargo/audit.toml).
 
 ---
 
-## Documentation & Community
-- [AGENTS.md](AGENTS.md) — Architectural conventions, crate layers, and verification standards
-- [MATHEMATICAL_AXIOMS.md](MATHEMATICAL_AXIOMS.md) — Formal CTSPN & conservation axioms
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution guidelines and CLA requirements
-- [SECURITY.md](SECURITY.md) — Vulnerability disclosure and deployment hardening
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Community standards
-- [TRADEMARKS.md](TRADEMARKS.md) — Brand & trademark policy
-- [NOTICE](NOTICE) — License summary and pattern acknowledgments
+## Community & Docs
+
+[AGENTS.md](AGENTS.md) · [MATHEMATICAL_AXIOMS.md](MATHEMATICAL_AXIOMS.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [TRADEMARKS.md](TRADEMARKS.md) · [NOTICE](NOTICE)
