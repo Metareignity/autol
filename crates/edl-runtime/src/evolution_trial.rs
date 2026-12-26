@@ -27,9 +27,9 @@ impl TrialMetrics {
         let burn = t.total_burn();
         Self {
             settled,
-            success_rate: (settled > 0).then(|| t.tasks_passed as f64 / settled as f64),
+            success_rate: (settled > 0).then_some(t.tasks_passed as f64 / settled as f64),
             coverage: (burn > 0).then(|| (t.revenue + t.simulated_revenue) as f64 / burn as f64),
-            abort_rate: (t.dispatches > 0).then(|| t.dispatch_aborts as f64 / t.dispatches as f64),
+            abort_rate: (t.dispatches > 0).then_some(t.dispatch_aborts as f64 / t.dispatches as f64),
             interventions: t.interventions,
         }
     }

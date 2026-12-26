@@ -141,7 +141,7 @@ fn resource_statuses(k: &LiveCloudKernel, now: u64, window_days: u64) -> Vec<Res
 }
 
 fn ratio(num: i128, den: i128) -> Option<f64> {
-    (den > 0).then(|| num as f64 / den as f64)
+    (den > 0).then_some(num as f64 / den as f64)
 }
 
 fn scaled(x: f64) -> u32 {
@@ -150,7 +150,7 @@ fn scaled(x: f64) -> u32 {
 
 fn success_rate(w: &VitalsWindow) -> Option<f64> {
     let settled = w.totals.tasks_settled();
-    (settled > 0).then(|| w.totals.tasks_passed as f64 / settled as f64)
+    (settled > 0).then_some(w.totals.tasks_passed as f64 / settled as f64)
 }
 
 fn coverage(w: &VitalsWindow) -> Option<f64> {
