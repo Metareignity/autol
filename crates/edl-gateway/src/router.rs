@@ -70,144 +70,6 @@ pub struct DepartmentReportSubmission {
     pub target_crate_or_entity: Option<String>,
 }
 
-#[cfg(test)]
-mod decision_gate_tests {
-    use super::*;
-
-    #[test]
-    fn decision_gate_enforces_escalate_band_and_reject() {
-        let ast = edl_parser::parse_edl(
-            r#"@enterprise DecGateTest {
-                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
-                #entity Ticket { id: string }
-                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
-                #entity Offboard { id: string }
-                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
-                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
-                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
-                !revoke_on #Offboard<REVOKED> performer
-                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
-            }"#,
-        )
-        .unwrap();
-        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
-        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
-        let gw = Gateway::new(kernel).with_decision_policies(vec![DecisionPolicyRule {
-            state_key: "#Ticket<NEW>".to_string(),
-            driver: "jev".to_string(),
-            escalate_band: Some((0.4, 0.8)),
-            has_on_reject: true,
-        }]);
-        assert!(matches!(gw.evaluate_decision_gate("#Ticket<NEW>", 0.9), DecisionGateOutcome::Allow));
-        assert!(matches!(gw.evaluate_decision_gate("#Ticket<NEW>", 0.6), DecisionGateOutcome::Escalate { .. }));
-        assert!(matches!(gw.evaluate_decision_gate("#Ticket<NEW>", 0.2), DecisionGateOutcome::Reject { .. }));
-        assert!(matches!(gw.evaluate_decision_gate("#Other<X>", 0.1), DecisionGateOutcome::Allow));
-        let metrics = gw.decision_gate_metrics();
-        let m = &metrics["#Ticket<NEW>"];
-        assert_eq!(m.allowed, 1);
-        assert_eq!(m.escalated, 1);
-        assert_eq!(m.rejected, 1);
-        assert!(!m.drift_alert);
-    }
-
-    #[test]
-    fn cohort_fairness_flags_disparity_above_20_pct() {
-        let ast = edl_parser::parse_edl(
-            r#"@enterprise FairnessTest {
-                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
-                #entity Ticket { id: string }
-                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
-                #entity Offboard { id: string }
-                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
-                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
-                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
-                !revoke_on #Offboard<REVOKED> performer
-                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
-            }"#,
-        )
-        .unwrap();
-        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
-        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
-        let gw = Gateway::new(kernel).with_decision_policies(vec![DecisionPolicyRule {
-            state_key: "#Ticket<NEW>".to_string(),
-            driver: "jev".to_string(),
-            escalate_band: Some((0.4, 0.8)),
-            has_on_reject: true,
-        }]);
-        for _ in 0..10 {
-            gw.evaluate_decision_gate_for_cohort("#Ticket<NEW>", 0.9, Some("group_a"));
-            gw.evaluate_decision_gate_for_cohort("#Ticket<NEW>", 0.2, Some("group_b"));
-        }
-        let report = gw.decision_cohort_fairness();
-        let r = &report["#Ticket<NEW>"];
-        assert!(r.fairness_alert);
-        assert!((r.max_allow_rate_disparity - 1.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn default_deny_vendor_registry_blocks_unapproved_egress() {
-        let ast = edl_parser::parse_edl(
-            r#"@enterprise VendorGateTest {
-                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
-                #entity Ticket { id: string }
-                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
-                #entity Offboard { id: string }
-                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
-                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
-                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
-                !revoke_on #Offboard<REVOKED> performer
-                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
-            }"#,
-        )
-        .unwrap();
-        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
-        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
-        let reg = Arc::new(edl_compliance::VendorComplianceRegistry::new());
-        let gw = Gateway::new(kernel).with_vendor_registry(reg);
-        let req = EgressDispatchRequest {
-            transition_id: 1,
-            actor_name: Some("steward".to_string()),
-            target_tool: "unapproved_saas".to_string(),
-            action: "send_data".to_string(),
-            payload: serde_json::json!({ "k": "v" }),
-            max_spend_usd: None,
-        };
-        let err = gw.handle_egress_queued(&req, 100.0, 3).unwrap_err();
-        assert!(err.to_string().contains("VENDOR_COMPLIANCE_BLOCKED"));
-    }
-
-    #[test]
-    fn pci_ingress_guard_rejects_raw_pan_and_allows_timestamps() {
-        let ast = edl_parser::parse_edl(
-            r#"@enterprise PciIngressTest {
-                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
-                #entity Ticket { id: string }
-                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
-                #entity Offboard { id: string }
-                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
-                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
-                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
-                !revoke_on #Offboard<REVOKED> performer
-                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
-            }"#,
-        )
-        .unwrap();
-        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
-        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
-        let gw = Gateway::new(kernel);
-        let headers = HashMap::new();
-
-        // Raw formatted Visa PAN must be rejected at the membrane before parsing/storage.
-        let pan_body = br#"{"card":"4532-0151-1283-0366"}"#;
-        let err = gw.handle_ingress("lago", &headers, pan_body).unwrap_err();
-        assert!(err.to_string().contains("PCI_RAW_PAN_REJECTED"));
-
-        // 13-digit Unix ms timestamp must NOT trigger a false positive.
-        assert!(!edl_compliance::contains_payment_card_pan(r#"{"ts":1700000000000}"#));
-        assert!(edl_compliance::contains_payment_card_pan("4532015112830366"));
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DepartmentReportReceipt {
     pub report_id: String,
@@ -1225,5 +1087,143 @@ impl Gateway {
             }
         }
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod decision_gate_tests {
+    use super::*;
+
+    #[test]
+    fn decision_gate_enforces_escalate_band_and_reject() {
+        let ast = edl_parser::parse_edl(
+            r#"@enterprise DecGateTest {
+                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
+                #entity Ticket { id: string }
+                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
+                #entity Offboard { id: string }
+                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
+                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
+                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
+                !revoke_on #Offboard<REVOKED> performer
+                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
+            }"#,
+        )
+        .unwrap();
+        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
+        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
+        let gw = Gateway::new(kernel).with_decision_policies(vec![DecisionPolicyRule {
+            state_key: "#Ticket<NEW>".to_string(),
+            driver: "jev".to_string(),
+            escalate_band: Some((0.4, 0.8)),
+            has_on_reject: true,
+        }]);
+        assert!(matches!(gw.evaluate_decision_gate("#Ticket<NEW>", 0.9), DecisionGateOutcome::Allow));
+        assert!(matches!(gw.evaluate_decision_gate("#Ticket<NEW>", 0.6), DecisionGateOutcome::Escalate { .. }));
+        assert!(matches!(gw.evaluate_decision_gate("#Ticket<NEW>", 0.2), DecisionGateOutcome::Reject { .. }));
+        assert!(matches!(gw.evaluate_decision_gate("#Other<X>", 0.1), DecisionGateOutcome::Allow));
+        let metrics = gw.decision_gate_metrics();
+        let m = &metrics["#Ticket<NEW>"];
+        assert_eq!(m.allowed, 1);
+        assert_eq!(m.escalated, 1);
+        assert_eq!(m.rejected, 1);
+        assert!(!m.drift_alert);
+    }
+
+    #[test]
+    fn cohort_fairness_flags_disparity_above_20_pct() {
+        let ast = edl_parser::parse_edl(
+            r#"@enterprise FairnessTest {
+                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
+                #entity Ticket { id: string }
+                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
+                #entity Offboard { id: string }
+                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
+                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
+                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
+                !revoke_on #Offboard<REVOKED> performer
+                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
+            }"#,
+        )
+        .unwrap();
+        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
+        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
+        let gw = Gateway::new(kernel).with_decision_policies(vec![DecisionPolicyRule {
+            state_key: "#Ticket<NEW>".to_string(),
+            driver: "jev".to_string(),
+            escalate_band: Some((0.4, 0.8)),
+            has_on_reject: true,
+        }]);
+        for _ in 0..10 {
+            gw.evaluate_decision_gate_for_cohort("#Ticket<NEW>", 0.9, Some("group_a"));
+            gw.evaluate_decision_gate_for_cohort("#Ticket<NEW>", 0.2, Some("group_b"));
+        }
+        let report = gw.decision_cohort_fairness();
+        let r = &report["#Ticket<NEW>"];
+        assert!(r.fairness_alert);
+        assert!((r.max_allow_rate_disparity - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn default_deny_vendor_registry_blocks_unapproved_egress() {
+        let ast = edl_parser::parse_edl(
+            r#"@enterprise VendorGateTest {
+                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
+                #entity Ticket { id: string }
+                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
+                #entity Offboard { id: string }
+                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
+                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
+                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
+                !revoke_on #Offboard<REVOKED> performer
+                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
+            }"#,
+        )
+        .unwrap();
+        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
+        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
+        let reg = Arc::new(edl_compliance::VendorComplianceRegistry::new());
+        let gw = Gateway::new(kernel).with_vendor_registry(reg);
+        let req = EgressDispatchRequest {
+            transition_id: 1,
+            actor_name: Some("steward".to_string()),
+            target_tool: "unapproved_saas".to_string(),
+            action: "send_data".to_string(),
+            payload: serde_json::json!({ "k": "v" }),
+            max_spend_usd: None,
+        };
+        let err = gw.handle_egress_queued(&req, 100.0, 3).unwrap_err();
+        assert!(err.to_string().contains("VENDOR_COMPLIANCE_BLOCKED"));
+    }
+
+    #[test]
+    fn pci_ingress_guard_rejects_raw_pan_and_allows_timestamps() {
+        let ast = edl_parser::parse_edl(
+            r#"@enterprise PciIngressTest {
+                $ledger Cash<USD> { init: 1000, floor: 0, burn_rate_daily: 10, role: operating }
+                #entity Ticket { id: string }
+                ~fsm #Ticket: [NEW -> DONE] end: [DONE]
+                #entity Offboard { id: string }
+                ~fsm #Offboard: [OPEN -> REVOKED] end: [REVOKED]
+                *human steward { headcount: 1 shifts: 1 wage_daily: 100 allow_tools: ["hr:revoke"] ~dist { latency: LogNormal(0.9, 0.2), pass: Beta(9.6, 0.4), cost: Gamma(1.0, 0.2) } }
+                #Offboard<OPEN> -> *steward ok: -> #Offboard<REVOKED> err: ?escalate -> #Offboard<OPEN>
+                !revoke_on #Offboard<REVOKED> performer
+                #Ticket<NEW> -> *steward ok: -> #Ticket<DONE> err: ?escalate -> #Ticket<NEW>
+            }"#,
+        )
+        .unwrap();
+        let net = edl_linker::CyberneticPetriNet::link(&ast).unwrap();
+        let kernel = Arc::new(RwLock::new(LiveCloudKernel::new_live(net, None)));
+        let gw = Gateway::new(kernel);
+        let headers = HashMap::new();
+
+        // Raw formatted Visa PAN must be rejected at the membrane before parsing/storage.
+        let pan_body = br#"{"card":"4532-0151-1283-0366"}"#;
+        let err = gw.handle_ingress("lago", &headers, pan_body).unwrap_err();
+        assert!(err.to_string().contains("PCI_RAW_PAN_REJECTED"));
+
+        // 13-digit Unix ms timestamp must NOT trigger a false positive.
+        assert!(!edl_compliance::contains_payment_card_pan(r#"{"ts":1700000000000}"#));
+        assert!(edl_compliance::contains_payment_card_pan("4532015112830366"));
     }
 }
