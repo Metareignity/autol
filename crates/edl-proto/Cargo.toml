@@ -1,0 +1,16 @@
+[package]
+name = "edl-proto"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+edl-linker = { path = "../edl-linker" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

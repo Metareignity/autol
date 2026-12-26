@@ -1,0 +1,51 @@
+[package]
+name = "edsc-cli"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[[bin]]
+name = "edsc"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+edl-ast = { path = "../edl-ast" }
+edl-parser = { path = "../edl-parser" }
+edl-checker = { path = "../edl-checker" }
+edl-ir = { path = "../edl-ir" }
+edl-linker = { path = "../edl-linker" }
+edl-kernel = { path = "../edl-kernel" }
+edl-wasm-guard = { path = "../edl-wasm-guard" }
+edl-runtime = { path = "../edl-runtime" }
+edl-drivers = { path = "../edl-drivers" }
+edl-controllers = { path = "../edl-controllers" }
+edl-telemetry = { path = "../edl-telemetry" }
+edl-gateway = { path = "../edl-gateway" }
+edl-proto = { path = "../edl-proto" }
+edl-storage = { path = "../edl-storage" }
+edl-raft = { path = "../edl-raft" }
+edl-auth = { path = "../edl-auth" }
+edl-kms = { path = "../edl-kms" }
+edl-proof = { path = "../edl-proof" }
+edl-judges = { path = "../edl-judges" }
+edl-designer = { path = "../edl-designer" }
+edl-chaos = { path = "../edl-chaos" }
+edl-compliance = { path = "../edl-compliance" }
+edsc-operator = { path = "../edsc-operator" }
+ed25519-dalek = { workspace = true }
+hmac = { workspace = true }
+rand = { workspace = true }
+rayon = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+axum = { workspace = true }
+reqwest = { workspace = true }
+
+[lints]
+workspace = true
+

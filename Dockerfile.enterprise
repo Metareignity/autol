@@ -1,0 +1,159 @@
+# ========================================================
+# AutoL Headless Sovereign Enterprise Daemon Container
+# ========================================================
+FROM rust:1-bookworm AS builder
+
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY proto ./proto
+COPY templates ./templates
+
+# Compile release binary for headless daemon
+RUN cargo build --release -p edsc-cli
+
+# Production minimal runtime (with Linux agy CLI & gitea-mcp)
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    git \
+    curl \
+    bash \
+    tar \
+    gzip \
+    jq \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node.js runtime for the Codex and Claude Code CLIs (copied from the official image)
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+# Headless agent CLIs alongside agy: `codex exec`, `claude -p`, and `opencode run`. Pin with --build-arg.
+ARG CODEX_CLI_VERSION=0.179.0
+ARG CLAUDE_CODE_VERSION=2.1.353
+ARG OPENCODE_CLI_VERSION=1.19.6
+RUN npm install -g "@openai/codex@${CODEX_CLI_VERSION}" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "opencode-ai@${OPENCODE_CLI_VERSION}" \
+    && npm cache clean --force \
+    && codex --version && claude --version && opencode --version
+
+# Optional external integrations:
+# - `gitea-mcp` is pinned by version; supply GITEA_MCP_SHA256 to enforce checksum verification.
+# - `agy` remote installer is opt-in (INSTALL_AGY=1) so default builds never pipe unpinned scripts.
+ARG INSTALL_GITEA_MCP=1
+ARG GITEA_MCP_VERSION=1.13.0
+ARG GITEA_MCP_SHA256=
+ARG INSTALL_AGY=0
+RUN if [ "${INSTALL_GITEA_MCP}" = "1" ]; then \
+      curl -fsSL "https://gitea.com/gitea/gitea-mcp/releases/download/v${GITEA_MCP_VERSION}/gitea-mcp_Linux_x86_64.tar.gz" \
+        -o /tmp/gitea-mcp.tar.gz \
+      && if [ -n "${GITEA_MCP_SHA256}" ]; then echo "${GITEA_MCP_SHA256}  /tmp/gitea-mcp.tar.gz" | sha256sum -c -; fi \
+      && tar -xzf /tmp/gitea-mcp.tar.gz -C /tmp \
+      && find /tmp -maxdepth 2 -type f -name 'gitea-mcp*' -exec mv {} /usr/local/bin/gitea-mcp \; \
+      && chmod +x /usr/local/bin/gitea-mcp \
+      && rm -rf /tmp/gitea-mcp*; \
+    fi \
+    && if [ "${INSTALL_AGY}" = "1" ]; then \
+      curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir /usr/local/bin; \
+    fi
+
+WORKDIR /app
+
+# Copy binary from builder
+COPY --from=builder /build/target/release/edsc /usr/local/bin/edsc
+
+# Copy enterprise EDL specifications and substrate templates.
+# External connector catalogs and private target resolver tables are mounted at runtime via:
+#   EDSC_CONNECTORS_CATALOG=/app/catalog/manifest.json
+#   EDSC_CONNECTOR_RESOLVER_DIR=/app/resolver (or EDSC_CONNECTOR_PROXY_URL)
+COPY examples /app/examples
+COPY templates /app/templates
+
+# Dynamic MCP bootstrap + daemon entrypoint
+RUN cat <<'EOF' > /usr/local/bin/autol-entrypoint.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p "${HOME}/.gemini/config" /app/data
+# Codex / Claude Code logins live under the persisted data volume so redeploys keep them.
+mkdir -p "${CODEX_HOME}" "${CLAUDE_CONFIG_DIR}"
+chmod 700 /app/data/agent-auth "${CODEX_HOME}" "${CLAUDE_CONFIG_DIR}"
+
+if [ -n "${COOLIFY_MCP_URL:-}" ] || [ -n "${GITEA_MCP_URL:-}" ]; then
+  python_or_jq=1
+  jq -n \
+    --arg coolify_url "${COOLIFY_MCP_URL:-}" \
+    --arg coolify_tok "${EDSC_COOLIFY_API_TOKEN:-}" \
+    --arg gitea_url "${GITEA_MCP_URL:-}" \
+    --arg gitea_tok "${GITEA_ACCESS_TOKEN:-}" '
+    {
+      mcpServers: (
+        (if $coolify_url != "" then {
+          coolify: {
+            serverUrl: $coolify_url,
+            headers: (if $coolify_tok != "" then { Authorization: ("Bearer " + $coolify_tok) } else {} end)
+          }
+        } else {} end)
+        +
+        (if $gitea_url != "" then {
+          gitea: {
+            command: "gitea-mcp",
+            args: ["-t", "stdio", "--host", $gitea_url],
+            env: (if $gitea_tok != "" then { GITEA_ACCESS_TOKEN: $gitea_tok } else {} end)
+          }
+        } else {} end)
+      )
+    }' > "${HOME}/.gemini/config/mcp_config.json"
+fi
+
+EDL_TARGET="${EDSC_EDL_FILE:-/app/examples/autosaas_micro_1k.edl}"
+if [ -f /app/data/active_enterprise.edl ]; then
+  EDL_TARGET="/app/data/active_enterprise.edl"
+fi
+
+EXTRA_ARGS=()
+if [ -n "${EDSC_KMS_PROVIDER:-}" ]; then
+  EXTRA_ARGS+=(--kms-provider "${EDSC_KMS_PROVIDER}")
+fi
+if [ -n "${EDSC_KMS_KEY_ID:-}" ]; then
+  EXTRA_ARGS+=(--kms-key-id "${EDSC_KMS_KEY_ID}")
+fi
+
+exec edsc daemon "$EDL_TARGET" \
+  --port "${EDSC_PORT:-8080}" \
+  --data-dir "${EDSC_DATA_DIR:-/app/data}" \
+  "${EXTRA_ARGS[@]}"
+EOF
+RUN chmod +x /usr/local/bin/autol-entrypoint.sh
+
+RUN useradd --create-home --home-dir /home/autol --uid 1000 --shell /bin/bash autol \
+    && mkdir -p /home/autol/.gemini/config /app/data \
+    && chown -R autol:autol /home/autol /app
+
+# Environment configuration
+ENV RUST_LOG=info
+ENV HOME=/home/autol
+ENV EDSC_HOST=0.0.0.0
+ENV EDSC_PORT=8080
+ENV EDSC_PRODUCTION=1
+ENV EDSC_ENABLE_CLI_AGENTS=1
+ENV EDSC_CLI_FALLBACK_PROVIDER=agy
+ENV EDSC_REALTIME_BURN=1
+ENV EDSC_AUTONOMOUS_COMPANY=1
+ENV EDSC_AUTONOMOUS_CADENCE_SEC=120
+ENV AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
+ENV CODEX_HOME=/app/data/agent-auth/codex
+ENV CLAUDE_CONFIG_DIR=/app/data/agent-auth/claude
+ENV DISABLE_AUTOUPDATER=1
+
+USER autol
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD sh -c 'curl -fsS "http://127.0.0.1:${EDSC_PORT:-8080}/healthz" || exit 1'
+
+ENTRYPOINT ["/usr/local/bin/autol-entrypoint.sh"]

@@ -1,0 +1,69 @@
+@enterprise GenesisMicroCorp {
+    $ledger Treasury<USD> { init: 10000, floor: 5000, burn_rate_daily: 10, role: operating }
+
+    #entity BugTicket { id: string }
+    ~fsm #BugTicket: [REPORTED -> STAGED -> VERIFIED -> ESCALATED] end: [VERIFIED, ESCALATED]
+
+    *ai developer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 100
+        level: "L3_JuniorDeveloper"
+        team: "CoreEngineering"
+        scope: ["src/lib.rs"]
+        contract: "Junior Developer. Fixes reported bug tickets and ensures local unit tests compile."
+        skills: ["rust", "systems"]
+        workspace: "target/workspaces/genesis_dev"
+        persistence: durable
+        allow_tools: ["cargo:test", "cargo:build", "filesystem:*"]
+        deny_tools: ["treasury:withdraw"]
+        driver: "cli"
+        ~dist {
+            latency: LogNormal(1.0, 0.1),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(1.0, 1.0)
+        }
+    }
+
+    *ai qa_engineer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 150
+        level: "L4_QAEngineer"
+        team: "QualityAssurance"
+        scope: ["tests/*"]
+        contract: "QA Engineer. Audits code changes and verifies that full test suites pass."
+        skills: ["rust", "qa"]
+        workspace: "target/workspaces/genesis_qa"
+        persistence: durable
+        allow_tools: ["cargo:test", "filesystem:*"]
+        deny_tools: ["treasury:withdraw"]
+        driver: "cli"
+        ~dist {
+            latency: LogNormal(1.0, 0.1),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(1.0, 1.0)
+        }
+    }
+
+    // Workflow Transitions
+    #BugTicket<REPORTED> -> *developer
+        task: "bug_fix" { difficulty: D1_Routine, accuracy: High, risk: low, domain: SoftwareEngineering, category: UnitTestSuite, sla_seconds: 60 }
+        spend: $Treasury => 10
+        ok: -> #BugTicket<STAGED>
+        err: ?escalate -> #BugTicket<ESCALATED>
+
+    #BugTicket<STAGED> -> *qa_engineer
+        task: "regression_test" { difficulty: D2_Scoped, accuracy: Strict, risk: low, domain: SoftwareEngineering, category: UnitTestSuite, sla_seconds: 60 }
+        spend: $Treasury => 10
+        ok: -> #BugTicket<VERIFIED>
+        err: ?escalate -> #BugTicket<ESCALATED>
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    #TerminationWorkflow<INITIATED> -> *qa_engineer
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

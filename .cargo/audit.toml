@@ -1,0 +1,14 @@
+# cargo-audit configuration. Every ignored advisory must state why it does not apply and
+# what removes the exception. Review on each dependency upgrade.
+
+[advisories]
+ignore = [
+    # rsa 0.9 "Marvin" timing side channel affects private-key decryption/signing only.
+    # edl-auth uses rsa solely for RS256 *verification* with public keys.
+    # Remove when moving to rsa >= 0.10 together with sha2/digest 0.11.
+    "RUSTSEC-2023-0071",
+    # curve25519-dalek 4.x AVX-512 (IFMA) backend arithmetic bug. That backend is only compiled
+    # on nightly Rust; AutoL builds on stable, so the affected code is not present.
+    # Remove when upgrading to ed25519-dalek 3.x / curve25519-dalek >= 5.1.
+    "RUSTSEC-2026-0620",
+]

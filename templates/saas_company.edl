@@ -1,0 +1,308 @@
+@enterprise AutoCorpSaaS {
+    $ledger CleaningSupplies<USD> { init: 50000, floor: 5000, burn_rate_daily: 250 }
+    $ledger CloudInfra<USD> { init: 800000, floor: 50000, burn_rate_daily: 4500 }
+    $ledger MarketingBudget<USD> { init: 500000, floor: 25000, burn_rate_daily: 3000 }
+    $ledger Payroll<USD> { init: 1500000, floor: 100000, burn_rate_daily: 12500 }
+    $ledger SecurityCompliance<USD> { init: 200000, floor: 20000, burn_rate_daily: 1000 }
+    $ledger Treasury<USD> { init: 10000000, floor: 1000000, role: operating }
+
+    #entity ProductSpec { id: string, mrr_impact: int }
+    #entity Feature { id: string, priority: int }
+    #entity CustomerDeal { id: string, acv: int }
+    #entity Subscription { id: string, mrr: int }
+    #entity SupportTicket { id: string, urgency: int }
+    #entity Vulnerability { cve_id: string, cvss: int }
+    #entity Incident { id: string, severity: int }
+    #entity JobCandidate { candidate_id: string, score: int }
+    #entity SanitationTicket { room_id: string, hazard_level: int }
+    #entity ResourceGrant { source: string, credit_usd: int }
+    ~fsm #ProductSpec: [DISCOVERY -> PRD_REVIEW -> APPROVED -> IN_DEVELOPMENT] end: [IN_DEVELOPMENT]
+    ~fsm #Feature: [BACKLOG -> IN_DEV -> CI_BUILD -> STAGING -> PROD] end: [PROD]
+    ~fsm #CustomerDeal: [INBOUND -> QUALIFIED -> POC_TRIAL -> CLOSED_WON]
+    ~fsm #Subscription: [ACTIVE -> DUE -> RENEWED -> CHURNED] end: [CHURNED]
+    ~fsm #SupportTicket: [NEW -> TRIAGED -> RESOLVED -> ESCALATED] end: [RESOLVED]
+    ~fsm #Vulnerability: [DISCOVERED -> CVE_TRIAGED -> PATCHED -> AUDITED] end: [AUDITED]
+    ~fsm #Incident: [DETECTED -> TRIAGED -> MITIGATED -> POSTMORTEM] end: [POSTMORTEM]
+    ~fsm #JobCandidate: [APPLIED -> SCREENED -> INTERVIEWED -> HIRED] end: [HIRED]
+    ~fsm #SanitationTicket: [DISPATCHED -> IN_PROGRESS -> INSPECTED -> CLEARED] end: [CLEARED]
+    ~fsm #ResourceGrant: [SCOUTED -> VERIFIED -> REDEEMED | REJECTED]
+
+    !constitution EnterpriseSolvencyAndDualControl {
+        invariant: $Treasury >= 500000
+        audit_sep: *cfo.driver != *treasury_service.driver
+    }
+
+    ^register DevConcurrency<PCT> { init: 100, bounds: [50..300] }
+    ^register GrowthReinvestment<PCT> { init: 25, bounds: [10..100] }
+
+    ^probe FeatureBacklogDepth { source: #Feature<BACKLOG>, target: 20, window_sec: 600 }
+    ^probe TreasuryVelocity { source: $Treasury, target: 50000, window_sec: 3600 }
+
+    ^controller CapitalAllocator [Kelly] {
+        tick_sec: 60
+        reads: ^probe.TreasuryVelocity
+        writes: ^register.GrowthReinvestment
+        fraction: 0.2
+    }
+    ^controller ConcurrencyScaler [AIMD] {
+        tick_sec: 30
+        reads: ^probe.FeatureBacklogDepth
+        writes: ^register.DevConcurrency
+        aimd: { step: 10, backoff: 0.85, threshold: 25 }
+    }
+
+    *ai account_executive {
+        headcount: 4
+        wage_daily: 450
+        shifts: 2
+        driver: "claude-3-5-sonnet"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(2.5, 0.5),
+            pass: Beta(8.8, 1.2),
+            cost: Gamma(15, 2)
+        }
+    }
+    *human cfo {
+        headcount: 1
+        wage_daily: 1800
+        shifts: 1
+        driver: "human"
+        ~dist {
+            latency: LogNormal(3.8, 0.6),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(30, 5)
+        }
+    }
+    *machine ci_runner {
+        headcount: 8
+        wage_daily: 30
+        shifts: 1
+        driver: "cargo-ci-runner"
+        ~dist {
+            latency: LogNormal(0.7, 0.15),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(2, 0.4)
+        }
+    }
+    *ai customer_success_rep {
+        headcount: 6
+        wage_daily: 350
+        shifts: 3
+        driver: "claude-3-5-sonnet"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(1.6, 0.3),
+            pass: Beta(9.6, 0.4),
+            cost: Gamma(7, 1)
+        }
+    }
+    *ai growth_rep {
+        headcount: 8
+        wage_daily: 300
+        shifts: 3
+        driver: "gemini-1.5-pro"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(1.8, 0.35),
+            pass: Beta(9, 1),
+            cost: Gamma(8, 1.5)
+        }
+    }
+    *ai product_manager {
+        headcount: 3
+        wage_daily: 420
+        shifts: 2
+        driver: "gemini-1.5-pro"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(2, 0.4),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(10, 1)
+        }
+    }
+    *ai qa_evaluator {
+        headcount: 4
+        wage_daily: 320
+        shifts: 2
+        driver: "gemini-1.5-pro"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(1.5, 0.3),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(6, 1)
+        }
+    }
+    *human recruiter {
+        headcount: 2
+        wage_daily: 350
+        shifts: 1
+        driver: "human"
+        ~dist {
+            latency: LogNormal(3, 0.5),
+            pass: Beta(9, 1),
+            cost: Gamma(10, 2)
+        }
+    }
+    *human sanitor_specialist {
+        headcount: 6
+        wage_daily: 160
+        shifts: 3
+        driver: "mobile-field-pwa"
+        ~dist {
+            latency: LogNormal(2, 0.4),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(12, 1)
+        }
+    }
+    *ai security_engineer {
+        headcount: 3
+        wage_daily: 500
+        shifts: 3
+        driver: "claude-3-5-sonnet"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(1.4, 0.2),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(18, 2)
+        }
+    }
+    *ai software_engineer {
+        headcount: 16
+        wage_daily: 450
+        shifts: 3
+        driver: "claude-3-5-sonnet"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(2, 0.4),
+            pass: Beta(9.2, 0.8),
+            cost: Gamma(12, 1.5)
+        }
+    }
+    *ai sre_engineer {
+        headcount: 3
+        wage_daily: 480
+        shifts: 3
+        driver: "claude-3-5-sonnet"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(1.1, 0.25),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(15, 2)
+        }
+    }
+    *machine treasury_service {
+        headcount: 1
+        wage_daily: 25
+        shifts: 1
+        driver: "treasury-service"
+        ~dist {
+            latency: LogNormal(0.3, 0.05),
+            pass: Beta(9.99, 0.01),
+            cost: Gamma(0.5, 0.1)
+        }
+    }
+    *ai resource_hunter {
+        headcount: 3
+        wage_daily: 220
+        shifts: 3
+        driver: "gemini-1.5-pro"
+        scope: ["workspace/*"]
+        deny_tools: ["treasury:*"]
+        ~dist {
+            latency: LogNormal(1.5, 0.3),
+            pass: Beta(8.5, 1.5),
+            cost: Gamma(4, 1)
+        }
+    }
+
+    #ProductSpec<DISCOVERY> -> *product_manager spend: $Treasury => 200 ok: -> #ProductSpec<PRD_REVIEW> err: ?escalate -> #ProductSpec<DISCOVERY>
+    #ProductSpec<PRD_REVIEW> -> *product_manager spend: $Treasury => 300 ok: -> #ProductSpec<APPROVED> err: ?escalate -> #ProductSpec<DISCOVERY>
+    #ProductSpec<APPROVED> -> #ProductSpec<IN_DEVELOPMENT>
+    #Feature<BACKLOG> -> *software_engineer spend: $Treasury => 300 ok: -> #Feature<IN_DEV> err: ?escalate -> #Feature<BACKLOG>
+    #Feature<IN_DEV> -> *ci_runner spend: $CloudInfra => 50 ok: -> #Feature<CI_BUILD> err: ?escalate -> #Feature<IN_DEV>
+    #Feature<CI_BUILD> -> *qa_evaluator spend: $CloudInfra => 80 ok: -> #Feature<STAGING> err: ?escalate -> #Feature<IN_DEV>
+    #Feature<STAGING> -> #Feature<PROD> settle_net: $Treasury => $CloudInfra(200) inhibited_by: #Incident<DETECTED> inhibited_by: #Vulnerability<DISCOVERED>
+    #CustomerDeal<INBOUND> -> *growth_rep spend: $MarketingBudget => 150 ok: -> #CustomerDeal<QUALIFIED> err: ?escalate -> #CustomerDeal<INBOUND>
+    #CustomerDeal<QUALIFIED> -> *account_executive spend: $CloudInfra => 200 ok: -> #CustomerDeal<POC_TRIAL> err: ?escalate -> #CustomerDeal<INBOUND>
+    #CustomerDeal<POC_TRIAL> -> *cfo spend: $Treasury => 500 guard: !EnterpriseSolvencyAndDualControl.Treasury ok: -> #CustomerDeal<CLOSED_WON> err: ?escalate -> #CustomerDeal<INBOUND>
+    #CustomerDeal<CLOSED_WON> -> #Subscription<ACTIVE> settle_net: $Treasury => $MarketingBudget(1000)
+    #Subscription<ACTIVE> -> #Subscription<DUE>
+    #Subscription<DUE> -> *customer_success_rep spend: $CloudInfra => 50 ok: -> #Subscription<RENEWED> err: ?escalate -> #Subscription<CHURNED>
+    #Subscription<RENEWED> -> #Subscription<ACTIVE>
+    #SupportTicket<NEW> -> *customer_success_rep spend: $CloudInfra => 40 ok: -> #SupportTicket<TRIAGED> err: ?escalate -> #SupportTicket<NEW>
+    #SupportTicket<TRIAGED> -> *customer_success_rep spend: $CloudInfra => 60 ok: -> #SupportTicket<RESOLVED> err: ?escalate -> #SupportTicket<ESCALATED>
+    #SupportTicket<ESCALATED> -> #Feature<BACKLOG>
+    #Vulnerability<DISCOVERED> -> *security_engineer spend: $SecurityCompliance => 300 ok: -> #Vulnerability<CVE_TRIAGED> err: ?escalate -> #Vulnerability<DISCOVERED>
+    #Vulnerability<CVE_TRIAGED> -> *security_engineer spend: $SecurityCompliance => 500 ok: -> #Vulnerability<PATCHED> err: ?escalate -> #Vulnerability<DISCOVERED>
+    #Vulnerability<PATCHED> -> #Vulnerability<AUDITED> settle_net: $Treasury => $SecurityCompliance(1000)
+    #Incident<DETECTED> -> *sre_engineer spend: $CloudInfra => 400 ok: -> #Incident<TRIAGED> err: ?escalate -> #Incident<DETECTED>
+    #Incident<TRIAGED> -> *sre_engineer spend: $CloudInfra => 600 ok: -> #Incident<MITIGATED> err: ?escalate -> #Incident<TRIAGED>
+    #Incident<MITIGATED> -> #Incident<POSTMORTEM> settle_net: $Treasury => $Payroll(1500)
+    #JobCandidate<APPLIED> -> *recruiter spend: $Payroll => 100 ok: -> #JobCandidate<SCREENED> err: ?escalate -> #JobCandidate<APPLIED>
+    #JobCandidate<SCREENED> -> *recruiter spend: $Payroll => 250 ok: -> #JobCandidate<INTERVIEWED> err: ?escalate -> #JobCandidate<APPLIED>
+    #JobCandidate<INTERVIEWED> -> #JobCandidate<HIRED> settle_net: $Treasury => $Payroll(3000)
+    #SanitationTicket<DISPATCHED> -> *sanitor_specialist spend: $CleaningSupplies => 15 ok: -> #SanitationTicket<IN_PROGRESS> err: ?escalate -> #SanitationTicket<DISPATCHED>
+    #SanitationTicket<IN_PROGRESS> -> *sanitor_specialist spend: $CleaningSupplies => 20 ok: -> #SanitationTicket<INSPECTED> err: ?escalate -> #Incident<DETECTED>
+    #SanitationTicket<INSPECTED> -> #SanitationTicket<CLEARED> settle_net: $Treasury => $CleaningSupplies(250)
+    #ResourceGrant<SCOUTED> -> *resource_hunter spend: $MarketingBudget => 25 ok: -> #ResourceGrant<VERIFIED> err: ?escalate -> #ResourceGrant<REJECTED>
+    #ResourceGrant<VERIFIED> -> *cfo spend: $Treasury => 10 guard: !EnterpriseSolvencyAndDualControl.Treasury ok: -> #ResourceGrant<REDEEMED> err: ?escalate -> #ResourceGrant<REJECTED>
+    #ResourceGrant<REJECTED> -> *growth_rep spend: $MarketingBudget => 15 ok: -> #ResourceGrant<SCOUTED> err: ?escalate -> #ResourceGrant<REJECTED>
+    #ResourceGrant<REDEEMED> -> #ResourceGrant<SCOUTED> settle_net: $MarketingBudget => $CloudInfra(2500)
+
+    // Declared ingress routes and token prices (docs/PRIMITIVES_PLAN.md, Stage 7).
+    @ingress gitea "pull_request.merged" -> advance #Feature<IN_DEV> -> #Feature<CI_BUILD> or advance #Feature<IN_DEV> or #Feature<CI_BUILD>
+    @ingress github "pull_request.merged" -> advance #Feature<IN_DEV> -> #Feature<CI_BUILD> or advance #Feature<IN_DEV> or #Feature<CI_BUILD>
+    @ingress gitea "issues.opened" -> #Feature<BACKLOG>
+    @ingress github "issues.opened" -> #Feature<BACKLOG>
+    @ingress chatwoot "conversation_created" -> #SupportTicket<NEW>
+    @ingress chatwoot "conversation.resolved" -> advance #SupportTicket<TRIAGED> -> #SupportTicket<RESOLVED>
+    @ingress keep "alert.firing" -> #Incident<DETECTED>
+    @ingress keep "alert.resolved" -> try advance #Incident<MITIGATED> -> #Incident<POSTMORTEM> or try advance #Incident<MITIGATED> or nothing
+    @ingress defectdojo "finding.created" -> #Vulnerability<DISCOVERED>
+    @ingress defectdojo "finding.mitigated" -> try advance #Vulnerability<PATCHED> -> #Vulnerability<AUDITED> or try advance #Vulnerability<PATCHED> or nothing
+    @ingress field "work_order.completed" -> advance #SanitationTicket<DISPATCHED> -> #SanitationTicket<IN_PROGRESS> or advance #SanitationTicket<IN_PROGRESS> -> #SanitationTicket<INSPECTED> or advance #SanitationTicket<DISPATCHED>
+    @ingress field "biohazard.escalated" -> #Incident<DETECTED>
+    @policy { token_usd_per_m_prompt: 3, token_usd_per_m_completion: 15 }
+
+    // Declared roles and outputs (Stage 9): what the runtime used to infer from names.
+    @ingress lago "invoice.payment_successful" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress lago "invoice.payment_succeeded" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress lago "invoice.paid" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress lago "payment_intent.succeeded" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress lago "checkout.session.completed" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress lago "subscription.created" -> #Subscription<ACTIVE>
+    @ingress lago "subscription.payment_failed" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or nothing
+    @ingress lago "invoice.payment_failed" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or nothing
+    @ingress stripe "invoice.payment_successful" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress stripe "invoice.payment_succeeded" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress stripe "invoice.paid" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress stripe "payment_intent.succeeded" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress stripe "checkout.session.completed" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or try advance #CustomerDeal<POC_TRIAL> or nothing
+    @ingress stripe "subscription.created" -> #Subscription<ACTIVE>
+    @ingress stripe "subscription.payment_failed" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or nothing
+    @ingress stripe "invoice.payment_failed" -> try advance #Subscription<ACTIVE> -> #Subscription<DUE> or nothing
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    *human offboarding_steward {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        driver: "human"
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(1.0, 0.2) }
+    }
+    #TerminationWorkflow<INITIATED> -> *offboarding_steward
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

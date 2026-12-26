@@ -1,0 +1,16 @@
+[package]
+name = "edl-parser"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+edl-ast = { path = "../edl-ast" }
+pest = { workspace = true }
+pest_derive = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
+
+

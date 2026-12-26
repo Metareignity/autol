@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "autol-agent": {
+      "command": "edsc",
+      "args": ["agent-mcp"]
+    }
+  }
+}

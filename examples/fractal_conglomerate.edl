@@ -1,0 +1,238 @@
+@enterprise BerkshireCybernetics {
+    // =========================================================================
+    // TIER 0: PARENT CONGLOMERATE HOLDING COMPANY
+    // =========================================================================
+    $ledger ConglomerateTreasury<USD>   { init: 50000000, floor: 5000000, burn_rate_daily: 10000, role: operating }
+    $ledger HoldingCapitalFund<USD>     { init: 10000000, floor: 1000000 }
+    $ledger CommercialRevenuePool<USD>  { init: 20000000, floor: 0 }
+
+    #entity CapitalAllocation { id: String, division: String }
+    ~fsm #CapitalAllocation: [REQUESTED -> ALLOCATED -> AUDITED | DENIED] end: [DENIED]
+
+    ^register reg_holding_rebalance<USD> { init: 1000, bounds: [100..5000] }
+    ^probe p_conglomerate_reserve        { source: $ConglomerateTreasury, target: 50000000 }
+
+    ^controller ConglomerateAllocationPID [PID] {
+        tick_sec: 120.0
+        reads:    ^probe.p_conglomerate_reserve
+        writes:   ^register.reg_holding_rebalance
+        gains:    { kp: 0.1, ki: 0.01, kd: 0.05 }
+    }
+
+    !constitution ConglomerateBylaws {
+        invariant: $ConglomerateTreasury >= 5000000
+        audit_sep: *ChiefInvestmentOfficer.driver != *HoldingAuditor.driver
+    }
+
+    *human ChiefInvestmentOfficer {
+        driver: "human-cio-steward"
+        ~dist {
+            latency: LogNormal(3.0, 0.5),
+            pass:    Beta(40.0, 1.0),
+            cost:    Gamma(20.0, 2.0)
+        }
+    }
+
+    *machine HoldingAuditor {
+        driver: "holding-charter-auditor"
+        ~dist {
+            latency: LogNormal(0.5, 0.1),
+            pass:    Beta(98.0, 1.0),
+            cost:    Gamma(5.0, 0.5)
+        }
+    }
+
+    #CapitalAllocation<REQUESTED> -> *ChiefInvestmentOfficer
+        spend: $HoldingCapitalFund => ^register.reg_holding_rebalance
+        ok: -> #CapitalAllocation<ALLOCATED>
+        err: ?escalate -> #CapitalAllocation<DENIED>
+
+    #CapitalAllocation<ALLOCATED> -> *HoldingAuditor
+        spend: $HoldingCapitalFund => 50
+        guard: !ConglomerateBylaws.invariant
+        ok: -> #CapitalAllocation<AUDITED>
+        err: ?escalate -> #CapitalAllocation<DENIED>
+
+    // =========================================================================
+    // TIER 1: OPERATING SUBSIDIARY (ENERGY DIVISION)
+    // Autonomous entity with local balance sheet, local charter, and local cybernetics
+    // =========================================================================
+    @holon EnergyDivision(
+        in:  [#CapitalAllocation<AUDITED>],
+        out: [#CapitalAllocation<AUDITED>]
+    ) {
+        $ledger EnergyCash<USD> { init: 10000000, floor: 1000000, burn_rate_daily: 2500 }
+
+        ^register reg_energy_transmission<USD> { init: 150, bounds: [50..600] }
+        ^probe p_energy_cash                   { source: $EnergyCash, target: 10000000 }
+
+        ^controller EnergyCashPID [PID] {
+            tick_sec: 90.0
+            reads:    ^probe.p_energy_cash
+            writes:   ^register.reg_energy_transmission
+            gains:    { kp: 0.12, ki: 0.02, kd: 0.04 }
+        }
+
+        !constitution EnergyDivisionCharter {
+            invariant: $EnergyCash >= 1000000
+            audit_sep: *GridOperatorAgent.driver != *EnergySafetyInspector.driver
+        }
+
+        *ai GridOperatorAgent {
+            driver: "gemini-energy-grid-agent"
+            scope: ["workspace/*"]
+            deny_tools: ["treasury:*"]
+            ~dist {
+                latency: LogNormal(1.0, 0.2),
+                pass:    Beta(30.0, 1.0),
+                cost:    Gamma(10.0, 1.0)
+            }
+        }
+
+        *machine EnergySafetyInspector {
+            driver: "nerc-compliance-engine"
+            ~dist {
+                latency: LogNormal(0.8, 0.1),
+                pass:    Beta(95.0, 1.0),
+                cost:    Gamma(4.0, 0.5)
+            }
+        }
+
+        // =====================================================================
+        // TIER 2: SUB-SUBSIDIARY (SOLAR FLEET CORP)
+        // Nested inside Energy Division: private balance sheet, private bylaws, private closed loop
+        // =====================================================================
+        @holon SolarFleetCorp(
+            in:  [#CapitalAllocation<AUDITED>],
+            out: [#CapitalAllocation<AUDITED>]
+        ) {
+            $ledger SolarTreasury<USD> { init: 2000000, floor: 200000, burn_rate_daily: 500 }
+
+            ^register reg_solar_maintenance<USD> { init: 60, bounds: [15..200] }
+            ^probe p_solar_treasury              { source: $SolarTreasury, target: 2000000 }
+
+            ^controller SolarKelly [Kelly] {
+                tick_sec: 60.0
+                reads:    ^probe.p_solar_treasury
+                writes:   ^register.reg_solar_maintenance
+                fraction: 0.5
+            }
+
+            !constitution SolarSafety {
+                invariant: $SolarTreasury >= 200000
+                audit_sep: *SolarScadaController.driver != *SolarAuditInspector.driver
+            }
+
+            *machine SolarScadaController {
+                driver: "solar-modbus-scada"
+                ~dist {
+                    latency: LogNormal(0.4, 0.05),
+                    pass:    Beta(50.0, 1.0),
+                    cost:    Gamma(2.0, 0.2)
+                }
+            }
+
+            *ai SolarAuditInspector {
+                driver: "gemini-solar-auditor"
+                scope: ["workspace/*"]
+                deny_tools: ["treasury:*"]
+                ~dist {
+                    latency: LogNormal(1.2, 0.3),
+                    pass:    Beta(45.0, 1.0),
+                    cost:    Gamma(8.0, 1.0)
+                }
+            }
+
+            // =================================================================
+            // TIER 3: EDGE OPERATING POD (MICRO-GRID POD)
+            // 4 levels deep in the corporate fractal tree!
+            // =================================================================
+            @holon MicroGridPod(
+                in:  [#CapitalAllocation<AUDITED>],
+                out: [#CapitalAllocation<AUDITED>]
+            ) {
+                $ledger BatteryReserve<USD> { init: 500000, floor: 50000, burn_rate_daily: 100 }
+
+                #entity SolarMegaWatt { id: String, pod: String }
+                ~fsm #SolarMegaWatt: [COLLECTED -> CONVERTED -> DELIVERED | DEFECTIVE] end: [DELIVERED]
+
+                ^register reg_battery_inverter_rate<USD> { init: 40, bounds: [10..150] }
+                ^probe p_battery_reserve                 { source: $BatteryReserve, target: 500000 }
+
+                ^controller BatteryRefillPID [PID] {
+                    tick_sec: 30.0
+                    reads:    ^probe.p_battery_reserve
+                    writes:   ^register.reg_battery_inverter_rate
+                    gains:    { kp: 0.08, ki: 0.01, kd: 0.02 }
+                }
+
+                !constitution BatterySolvencyLock {
+                    invariant: $BatteryReserve >= 50000
+                    audit_sep: *BatteryFirmwareDriver.driver != *GridStewardEngineer.driver
+                }
+
+                *machine BatteryFirmwareDriver {
+                    driver: "bms-canbus-controller"
+                    ~dist {
+                        latency: LogNormal(0.2, 0.02),
+                        pass:    Beta(99.0, 0.5),
+                        cost:    Gamma(1.0, 0.1)
+                    }
+                }
+
+                *human GridStewardEngineer {
+                    driver: "human-pe-engineer"
+                    ~dist {
+                        latency: LogNormal(2.5, 0.5),
+                        pass:    Beta(48.0, 1.0),
+                        cost:    Gamma(30.0, 3.0)
+                    }
+                }
+
+                #SolarMegaWatt<COLLECTED> -> *BatteryFirmwareDriver
+                    spend: $BatteryReserve => ^register.reg_battery_inverter_rate
+                    ok: -> #SolarMegaWatt<CONVERTED>
+                    err: ?escalate -> #SolarMegaWatt<DEFECTIVE>
+
+                #SolarMegaWatt<DEFECTIVE> -> *GridStewardEngineer
+                    spend: $BatteryReserve => 120
+                    ok: -> #SolarMegaWatt<CONVERTED>
+                    err: ?escalate -> #SolarMegaWatt<DEFECTIVE>
+
+                // Multi-tier fractal dividend settlement: distributes revenue upstream across all corporate tiers!
+                #SolarMegaWatt<CONVERTED> -> #SolarMegaWatt<DELIVERED>
+                    settle: $CommercialRevenuePool => $BatteryReserve(500)
+                    settle: $CommercialRevenuePool => $SolarTreasury(1000)
+                    settle: $CommercialRevenuePool => $EnergyCash(2000)
+                    settle: $CommercialRevenuePool => $ConglomerateTreasury(4000)
+            }
+        }
+    }
+
+    // =========================================================================
+    // MAP-ELITES CYBERNETIC ADAPTATION & MUTATION ENGINE
+    // =========================================================================
+    ^mutate FractalEvolutionManager [MAP_Elites] {
+        schedule_sec: 1800
+        sim_runs: 50
+        min_pareto_gain_pct: 1.5
+        targets: [^controller.BatteryRefillPID, ^register.reg_battery_inverter_rate]
+        forbids: [!constitution.ConglomerateBylaws, !constitution.BatterySolvencyLock, $ledger.ConglomerateTreasury, $ledger.BatteryReserve]
+        shocks: ["liquidity_freeze", "grid_surge"]
+    }
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    *human offboarding_steward {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        driver: "human"
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(1.0, 0.2) }
+    }
+    #TerminationWorkflow<INITIATED> -> *offboarding_steward
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

@@ -1,0 +1,6 @@
+# Linux containers and shell heredocs break on CRLF ('bash\r'): keep every text file LF.
+* text=auto eol=lf
+*.png binary
+*.wasm binary
+*.dat binary
+*.idx binary

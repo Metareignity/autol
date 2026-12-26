@@ -1,0 +1,12 @@
+[package]
+name = "edl-chaos"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+edl-raft = { path = "../edl-raft" }
+serde = { workspace = true }
+
+[lints]
+workspace = true

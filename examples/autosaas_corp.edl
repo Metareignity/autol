@@ -1,0 +1,2129 @@
+@enterprise AutoSaasCorp {
+    // =========================================================================
+    // 1. FINANCIAL LEDGERS & LINEAR CONSERVATION BALANCES
+    // =========================================================================
+    $ledger Treasury<USD> { init: 1000000, floor: 50000, burn_rate_daily: 2500, role: operating }
+    $ledger CloudSpend<USD> { init: 100000, floor: 5000 }
+    $ledger MarketingBudget<USD> { init: 50000, floor: 2000 }
+    $ledger CustomerReceivables<USD> { init: 250000, floor: 0, role: receivable }
+    $ledger FounderAllowance<USD> { init: 20000, floor: 0 }
+    $ledger DisputeEscrowReserve<USD> { init: 50000, floor: 10000, role: escrow }
+    $ledger TaxWithholding<USD> { init: 30000, floor: 0, role: tax }
+    $ledger AccountsPayable<USD> { init: 40000, floor: 0, role: payable }
+    $ledger ProcessorRollingReserve<USD> { init: 25000, floor: 0 }
+    $ledger FxRoundingDust<USD> { init: 0, floor: 0, role: sink }
+    $ledger EmergencyIncidentReserve<USD> { init: 25000, floor: 0 }
+    $ledger EngineeringBudget<USD> { init: 150000, floor: 10000 }
+    $ledger SupportBudget<USD> { init: 60000, floor: 5000 }
+    $ledger ProductBudget<USD> { init: 50000, floor: 5000 }
+    $ledger TaxRemittedSink<USD> { init: 0, floor: 0 }
+    $ledger PlatformEvolutionBudget<USD> { init: 60000, floor: 5000 }
+    $ledger WorkforceHiringBudget<USD> { init: 40000, floor: 2000 }
+
+    // =========================================================================
+    // 2. CORE BUSINESS ENTITIES & FINITE STATE MACHINES
+    // =========================================================================
+    // A. Enterprise Lifecycle FSM (Includes Autonomous Hibernation & Cold Dead-Man Recovery)
+    #entity EnterpriseLifecycle { id: string }
+    ~fsm #EnterpriseLifecycle: [GENESIS_DORMANT -> BOOTSTRAPPING -> SELF_SUSTAINED -> AUDIT_QUARANTINE -> AUTONOMOUS_HIBERNATION -> DEAD_MAN_REBOOT] start: 1 end: [SELF_SUSTAINED]
+    !revoke_on #HumanStewardOnboarding<REVOKED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+
+    // B. Product & R&D Feature Delivery FSM (Multi-Level Engineering Ladder)
+    #entity ProductFeature { id: string, priority: int }
+    ~fsm #ProductFeature: [BACKLOG -> SPEC_APPROVED -> ARCHITECTED -> CODED -> TESTS_ADDED -> QA_VERIFIED -> PREVIEW_DEPLOYED -> VERIFIED -> MERGED_PROD -> SPEC_REJECTED] end: [SPEC_REJECTED]
+
+    // B2. Product Discovery & ROI Experimentation FSM
+    #entity ProductRfcExperiment { id: string, hypothesis: string }
+    ~fsm #ProductRfcExperiment: [PROPOSED -> TELEMETRY_VALIDATED -> ACCEPTED_FOR_BUILD -> KILLED_LOW_ROI] end: [KILLED_LOW_ROI]
+
+    // C. Go-To-Market, Inbound Leads & DevRel FSM (HubSpot model)
+    #entity InboundLead { id: string, tier: string }
+    ~fsm #InboundLead: [DISCOVERED -> ENGAGED -> QUALIFIED -> ONBOARDED -> DISQUALIFIED_SPAM] end: [DISQUALIFIED_SPAM]
+
+    // C2. DevRel SDK & Public Docs Release Gate FSM
+    #entity DevRelSdkRelease { id: string, version: string }
+    ~fsm #DevRelSdkRelease: [DRAFTED -> SECURITY_SCANNED -> PUBLISHED_SDK -> QUARANTINED_HALLUCINATION] end: [PUBLISHED_SDK, QUARANTINED_HALLUCINATION]
+
+    // D. Customer Success & Tiered Technical Support FSM (ServiceNow / Zendesk model)
+    #entity SupportTicket { id: string, urgency: int }
+    ~fsm #SupportTicket: [NEW -> TRIAGED -> REPRODUCED -> PATCHED -> QA_TESTED -> RESOLVED -> SPAM_QUARANTINED] end: [RESOLVED, SPAM_QUARANTINED]
+
+    // D2. Customer Churn Risk & SLA Retention FSM
+    #entity ChurnRiskEscalation { id: string, arr_usd: int }
+    ~fsm #ChurnRiskEscalation: [HEALTHY -> AT_RISK -> RETENTION_OFFERED -> RETAINED -> CHURNED] end: [RETAINED, CHURNED]
+
+    // E. SRE Cloud Reliability & Threat Incident FSM (Datadog / CrowdStrike model)
+    #entity CloudIncident { id: string, severity: int }
+    ~fsm #CloudIncident: [DETECTED -> ISOLATED -> MITIGATED -> POSTMORTEM_CLOSED] end: [POSTMORTEM_CLOSED]
+
+    // F. Revenue Operations & Usage Billing FSM (Snowflake / Stripe model with Disputes & Chargeback Protection)
+    #entity SubscriptionInvoice { id: string, amount: int }
+    ~fsm #SubscriptionInvoice: [METERED -> INVOICED -> PAID -> DISPUTED -> CHARGEBACK_CONTAINED -> REFUNDED -> DEFAULTED] end: [REFUNDED, DEFAULTED]
+
+    // G. Governance & Human Founder Accountability FSM
+    #entity FounderTask { id: string, sla_hours: int }
+    ~fsm #FounderTask: [ASSIGNED -> RATIFIED -> BREACHED]
+
+    // H. Corporate Compliance & HR Enforcement FSM
+    #entity HRCase { id: string, severity: int }
+    ~fsm #HRCase: [OPEN -> INVESTIGATING -> FORENSIC_CORROBORATED -> SANCTIONED -> DISMISSED] end: [DISMISSED]
+
+    // I. Tri-Modal Actor Resources & Career Progression FSM
+    #entity CareerProgression { id: string, actor: string, target_role: string }
+    ~fsm #CareerProgression: [NOMINATED -> TENSOR_AUDITED -> SOVEREIGN_FALLBACK -> RATIFIED -> PROMOTED] end: [PROMOTED]
+
+    // J. AI Driver Benchmarking & Fleet Lifecycle FSM
+    #entity AiDriverBenchmark { id: string, provider: string, model: string }
+    ~fsm #AiDriverBenchmark: [CANDIDATE_QUEUED -> AUDITIONING -> CERTIFIED -> REJECTED] end: [REJECTED]
+
+    // K. Human Steward Cryptographic Onboarding & SLA Governance FSM
+    #entity HumanStewardOnboarding { id: string, role_name: string }
+    ~fsm #HumanStewardOnboarding: [KEY_PENDING -> KEY_REGISTERED -> ACTIVE_STEWARD -> REVOKED] end: [ACTIVE_STEWARD, REVOKED]
+
+    // L. Workforce Scaling Policy & Quota Governance FSM
+    #entity ScalingPolicyAudit { id: string, role_name: string }
+    ~fsm #ScalingPolicyAudit: [METRICS_REVIEW -> QUOTA_ADJUSTED -> COMMITTED] end: [COMMITTED]
+
+    // M. Workforce Conduct, Absolute Demerits & Replenishment FSM
+    #entity ConductRecord { id: string, actor: string, demerits: int }
+    ~fsm #ConductRecord: [GOOD_STANDING -> WARNING_25 -> PIP_DEMOTION_50 -> QUARANTINE_75 -> TERMINATION_QUEUE]
+
+    // N. Merit-Based Replenishment & Good-Conduct Restitution FSM
+    #entity ConductRestitution { id: string, actor: string, clean_runs: int }
+    ~fsm #ConductRestitution: [CLEAN_MILESTONE_LOGGED -> RESTITUTION_AUDITED -> DEMERITS_DECAYED -> RESTORED_GOOD_STANDING]
+
+    // O. The Pink Slip Protocol / Autonomous Offboarding & Fleet Rebalance FSM
+    #entity TerminationWorkflow { id: string, actor: string, reason: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> TASKS_DRAINED -> CREDS_REVOKED -> WORKSPACE_ARCHIVED -> CAPITAL_RESTITUTED -> REPLACEMENT_SOURCED]
+
+    // P. Machine Daemon Infrastructure & Runner Fabric FSM
+    #entity MachineDaemon { id: string, socket: string }
+    ~fsm #MachineDaemon: [PROVISIONING -> HEALTHY_ONLINE -> DEGRADED -> DRAINED] end: [DRAINED]
+
+    // Q. Adversarial Tournament & Competitive Bounty Arena FSM
+    #entity TournamentBounty { id: string, domain: string }
+    ~fsm #TournamentBounty: [POSTED -> COMPETING -> EVALUATED -> AWARDED -> PENALIZED]
+
+    // R. Whistleblower, Bribery Sieve & Anti-Corruption Protocol FSM
+    #entity WhistleblowerAllegation { id: string, target_actor: string }
+    ~fsm #WhistleblowerAllegation: [REPORTED -> FORENSIC_VERIFIED -> CONSPIRACY_SLASHED -> MALICIOUS_DISMISSED]
+
+    // S. Poison Token Dead-Letter Quarantine & Escape Hatch FSM
+    #entity DeadLetterQuarantine { id: string, origin_place: string }
+    ~fsm #DeadLetterQuarantine: [ISOLATED -> AUTOMATED_PURGED] end: [AUTOMATED_PURGED]
+
+    // T. High-Value Treasury Disbursement & Dual-Control Audit FSM
+    #entity TreasuryDisbursement { id: string, amount: int, recipient: string }
+    ~fsm #TreasuryDisbursement: [PROPOSED -> COMPLIANCE_CLEARED -> BANK_HASH_VERIFIED -> DUAL_CONTROL_RATIFIED -> DISBURSED -> REJECTED_QUARANTINED] end: [DISBURSED, REJECTED_QUARANTINED]
+
+    // U. Statutory Tax Withholding & Remittance Escrow FSM
+    #entity TaxRemittance { id: string, jurisdiction: string, amount: int }
+    ~fsm #TaxRemittance: [ACCRUED -> ESCROW_LOCKED -> AUDITED -> REMITTED -> AUDIT_HOLD] end: [REMITTED]
+
+    // V. Double-Entry Ledger Reconciliation & Discrepancy Quarantine FSM
+    #entity LedgerReconciliation { id: string, period: string }
+    ~fsm #LedgerReconciliation: [UNRECONCILED -> RECONCILING -> BALANCED -> DISCREPANCY_QUARANTINED] end: [BALANCED, DISCREPANCY_QUARANTINED]
+
+    // W. Autonomous Solvency Circuit Breaker FSM
+    #entity FinancialCircuitBreaker { id: string }
+    ~fsm #FinancialCircuitBreaker: [NORMAL -> CONSERVATION_MODE -> HARD_FREEZE -> SOLVENCY_RESTORED] end: [SOLVENCY_RESTORED]
+
+    // X. Dispute Escrow Auto-Replenishment FSM
+    #entity ReserveReplenishment { id: string }
+    ~fsm #ReserveReplenishment: [ADEQUATE -> REPLENISHMENT_NEEDED -> REPLENISHED] end: [REPLENISHED]
+
+    #entity IncidentReserveReplenishment { id: string }
+    ~fsm #IncidentReserveReplenishment: [ADEQUATE -> REPLENISHMENT_NEEDED -> REPLENISHED] end: [REPLENISHED]
+
+    #entity DepartmentBudgetReplenishment { id: string }
+    ~fsm #DepartmentBudgetReplenishment: [ADEQUATE -> REPLENISHMENT_NEEDED -> REPLENISHED] end: [REPLENISHED]
+
+    #entity UnknownFailureTriage { id: string, signature: string }
+    ~fsm #UnknownFailureTriage: [CAPTURED -> DIAGNOSED -> REMEDIATION_SYNTHESIZED -> VERIFIED_RESOLVED -> HUMAN_ESCALATED] end: [VERIFIED_RESOLVED]
+
+    // Self-Evolution, Core Code Modification, Structural Amendments & Cross-Department Reporting
+    #entity AutoLCodeModification { id: string, crate_target: string }
+    ~fsm #AutoLCodeModification: [REPORTED -> WORKTREE_PATCHED -> MUTATION_TESTED -> SECURITY_VERIFIED -> CANARY_STAGED -> DEPLOYED_PROMOTED -> REJECTED_REVERTED] end: [DEPLOYED_PROMOTED, REJECTED_REVERTED]
+
+    #entity EnterpriseAmendment { id: string, proposal_title: string }
+    ~fsm #EnterpriseAmendment: [PROPOSED -> DESIGN_DRAFTED -> FORMAL_PROVED -> RATIFIED_COMMITTED -> REJECTED_AMENDMENT] end: [RATIFIED_COMMITTED, REJECTED_AMENDMENT]
+
+    #entity DepartmentReport { id: string, source_dept: string }
+    ~fsm #DepartmentReport: [FILED -> TRIAGED_RESOLVED -> DESIGN_ESCALATED -> AUTOL_CODE_ESCALATED -> QUARANTINED_CLOSED] end: [TRIAGED_RESOLVED, QUARANTINED_CLOSED]
+
+    // Living Organism Talent Acquisition, Scoped Human Work Orders & Morphogenesis Directives
+    #entity WorkforceRequisition { id: string, role_name: string }
+    ~fsm #WorkforceRequisition: [SENSED -> SCOPED -> OFFER_DISPATCHED -> SECURITY_VETTED -> RATIFIED -> ACTIVE_ONBOARDED -> REJECTED_CANCELLED] end: [ACTIVE_ONBOARDED, REJECTED_CANCELLED]
+
+    #entity HumanWorkOrder { id: string, assignee: string }
+    ~fsm #HumanWorkOrder: [ASSIGNED -> SUBMITTED -> VERIFIED -> SETTLED_PAID -> DISPUTED_QUARANTINED] end: [SETTLED_PAID, DISPUTED_QUARANTINED]
+
+    #entity OrganismDirective { id: string, kind: string }
+    ~fsm #OrganismDirective: [SENSED -> CLASSIFIED -> WORKFLOW_DRAFTED -> VERIFIED_COMMITTED -> REJECTED_ABORTED] end: [VERIFIED_COMMITTED, REJECTED_ABORTED]
+
+    // Y. Progressive Canary Rollout & Auto-Rollback FSM
+    #entity CanaryRollout { id: string, version: string }
+    ~fsm #CanaryRollout: [STAGED -> CANARY_5PCT -> CANARY_50PCT -> PROMOTED_PROD -> AUTO_ROLLED_BACK]
+
+    // Z. Ephemeral Preview Zombie Container Garbage Collection FSM
+    #entity ZombieContainerSweep { id: string, container_id: string }
+    ~fsm #ZombieContainerSweep: [ACTIVE_PREVIEW -> TTL_EXPIRED -> DRAINED_RECLAIMED] end: [DRAINED_RECLAIMED]
+
+    // =========================================================================
+    // 3. CONSTITUTIONAL LAWS & ADVERSARIAL SEPARATION OF POWERS
+    // =========================================================================
+    !constitution CorporateSovereignty {
+        invariant: $Treasury >= 50000
+        audit_sep: *staff_architect.driver != *security_officer.driver
+    }
+
+    !constitution SelfEvolutionDNA {
+        invariant: $PlatformEvolutionBudget >= 5000
+        audit_sep: *autol_core_maintainer.driver != *security_officer.driver
+    }
+
+    !constitution DesignAmendmentDNA {
+        invariant: $Treasury >= 50000
+        audit_sep: *enterprise_design_architect.driver != *formal_proof_auditor.driver
+    }
+
+    !constitution WorkforceHiringDNA {
+        invariant: $WorkforceHiringBudget >= 2000
+        audit_sep: *recruiting_director.driver != *human_contract_counsel.driver
+    }
+
+    // =========================================================================
+    // 4. WORKFORCE ACTORS & ELASTIC ROLE SQUADS (PERFECTED ROLES)
+    // =========================================================================
+
+    // --- DEPARTMENT: EXECUTIVE GOVERNANCE & STEWARDSHIP (1 HUMAN STEWARD) ---
+    *human founder {
+        headcount: 2
+        shifts: 1
+        wage_daily: 350
+        level: "FounderSteward"
+        team: "Executive Governance"
+        scale: {
+            min: 1,
+            max: 2
+        }
+        contract: "Human Founder Steward in Chains. Signs Genesis bootstrap passkey and ratifies high-value enterprise decisions under strict SLA."
+        skills: ["passkey_signing", "capital_stewardship", "human_oversight", "critical_change"]
+        workspace: "target/workspaces/founder"
+        persistence: durable
+        allow_tools: ["passkey:sign", "gitea:mcp:review_pr", "coolify:mcp:view_metrics"]
+        deny_tools: ["treasury:direct_withdraw", "db:drop", "gitea:bypass_pr"]
+        spend_cap: $FounderAllowance => 5000
+        driver: "human"
+        ~dist {
+            latency: LogNormal(2.0, 0.5),
+            pass: Beta(8.8, 1.2),
+            cost: Gamma(5.0, 1.0)
+        }
+    }
+
+    // --- DEPARTMENT: CORPORATE GOVERNANCE, ETHICS & COMPLIANCE ---
+    *ai hr_director {
+        headcount: 1
+        shifts: 1
+        wage_daily: 60
+        level: "CorporateGovernanceLead"
+        team: "Corporate Governance & Ethics"
+        reports_to: *founder
+        scale: {
+            min: 0,
+            max: 2,
+            driver: QueueDepth("#HRCase<OPEN>"),
+            cooldown_sec: 120
+        }
+        contract: "Corporate Governance & Bylaw Director. Enforces SLAs across human and AI participants, executes inhibitor lockouts, and slashes allowances."
+        skills: ["bylaw_enforcement", "inhibitor_locking", "capital_slashing", "sla_audit", "compliance_reporting"]
+        workspace: "target/workspaces/hr_governance"
+        persistence: durable
+        allow_tools: ["constitution:query", "governance:slash_allowance", "audit:report"]
+        deny_tools: ["git:push", "coolify:*", "treasury:direct_withdraw"]
+        spend_cap: $Treasury => 10000
+        accounts: ["claude_corp_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(2.0, 0.5)
+        }
+    }
+
+    // --- SUB-DEPARTMENT 1: ACTOR RESOURCES / HUMAN STEWARDSHIP ---
+    *ai steward_relations_lead {
+        headcount: 1
+        shifts: 1
+        wage_daily: 200
+        level: "PrincipalStewardOfficer"
+        team: "Actor Resources / Human Stewardship"
+        reports_to: *founder
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#HumanStewardOnboarding<KEY_PENDING>"),
+            cooldown_sec: 120
+        }
+        contract: "Human Stewardship & Cryptographic Governance Lead. Coordinates human founder onboarding, registers Ed25519 public keys, audits human SLA deadlines, and enforces dual-control separation of powers."
+        skills: ["steward_onboarding", "ed25519_key_management", "sla_tracking", "dual_control_audit", "allowance_reconciliation", "critical_change"]
+        workspace: "target/workspaces/steward_relations"
+        persistence: durable
+        allow_tools: ["steward:register_key", "steward:audit_sla", "governance:query", "gitea:mcp:manage_team"]
+        deny_tools: ["treasury:direct_withdraw", "coolify:prod_deploy"]
+        spend_cap: $Treasury => 20000
+        accounts: ["claude_corp_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(2.5, 0.5)
+        }
+    }
+
+    // --- SUB-DEPARTMENT 2: ACTOR RESOURCES / AI SYNTHETICS & SCALING ---
+    *ai ai_fleet_architect {
+        headcount: 1
+        shifts: 1
+        wage_daily: 250
+        level: "ChiefWorkforceArchitect"
+        team: "Actor Resources / AI Synthetics & Scaling"
+        reports_to: *founder
+        scale: {
+            min: 1,
+            max: 3,
+            driver: QueueDepth("#CareerProgression<NOMINATED>"),
+            cooldown_sec: 120
+        }
+        contract: "AI Fleet & Synthetic Workforce Architect. Oversees candidate AI model benchmarking gauntlets, audits Bayesian Competency Tensors for mathematically verified role promotions, monitors provider drift, and dynamically tunes enterprise role scaling policies."
+        skills: ["model_benchmarking", "competency_auditing", "provider_drift_detection", "dynamic_autoscaling", "prompt_calibration"]
+        workspace: "target/workspaces/ai_fleet"
+        persistence: durable
+        allow_tools: ["tensor:query", "bench:run", "driver:hot_swap", "scaling:tune", "gitea:mcp:manage_team"]
+        deny_tools: ["treasury:direct_withdraw", "coolify:prod_deploy"]
+        spend_cap: $Treasury => 30000
+        accounts: ["claude_corp_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(3.5, 0.5)
+        }
+    }
+
+    // --- SUB-DEPARTMENT 3: ACTOR RESOURCES / MACHINE INFRASTRUCTURE ---
+    *machine machine_ops_supervisor {
+        headcount: 1
+        shifts: 1
+        wage_daily: 35
+        level: "DaemonFabricSupervisor"
+        team: "Actor Resources / Machine Infrastructure"
+        reports_to: *staff_architect
+        scale: {
+            min: 1,
+            max: 4,
+            driver: QueueDepth("#MachineDaemon<PROVISIONING>"),
+            cooldown_sec: 60
+        }
+        contract: "Machine Daemon & Execution Fabric Supervisor. Governs deterministic software daemons, monitors container and runner health, allocates compute quotas, and rotates KMS cryptographic envelopes and API tokens."
+        skills: ["daemon_supervision", "runner_quota_allocation", "container_lifecycle", "secret_rotation", "socket_routing"]
+        workspace: "target/workspaces/machine_ops"
+        persistence: durable
+        allow_tools: ["coolify:mcp:*", "kms:rotate", "daemon:health_check", "docker:inspect", "gitea:mcp:admin_*"]
+        deny_tools: ["treasury:direct_withdraw", "coolify:prod_deploy"]
+        driver: "machine"
+        ~dist {
+            latency: LogNormal(0.4, 0.1),
+            pass: Beta(9.99, 0.01),
+            cost: Gamma(1.0, 0.1)
+        }
+    }
+
+    // --- DEPARTMENT: PRODUCT & STRATEGY ---
+    *ai product_manager {
+        headcount: 1
+        shifts: 1
+        wage_daily: 250
+        level: "StaffProductManager"
+        team: "Product & Strategy"
+        reports_to: *founder
+        scope: ["specs/features/*", "rfcs/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#ProductFeature<BACKLOG>"),
+            cooldown_sec: 180
+        }
+        contract: "Staff Product Manager. Translates real-time customer telemetry and market demand into rigorous feature specifications."
+        skills: ["telemetry_analytics", "rfc_authoring", "backlog_grooming", "acceptance_criteria"]
+        workspace: "target/workspaces/product_management"
+        persistence: durable
+        allow_tools: ["gitea:mcp:issue_*", "telemetry:analytics", "product:spec"]
+        deny_tools: ["gitea:mcp:push", "treasury:withdraw", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $ProductBudget => 20000
+        accounts: ["claude_corp_01", "gemini_pro_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.5, 0.3),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(6.0, 1.0)
+        }
+    }
+
+    *ai product_strategist {
+        headcount: 1
+        shifts: 1
+        wage_daily: 270
+        level: "PrincipalProductStrategist"
+        team: "Product & Strategy"
+        reports_to: *founder
+        scope: ["rfcs/*", "telemetry/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#ProductRfcExperiment<PROPOSED>"),
+            cooldown_sec: 180
+        }
+        contract: "Principal Product Strategy & Telemetry Reviewer. Audits RFC market ROI, kills low-ROI vanity features, and prevents spec creep."
+        skills: ["market_roi_modeling", "experiment_validation", "scope_containment", "telemetry_audit"]
+        workspace: "target/workspaces/product_strategy"
+        persistence: durable
+        allow_tools: ["telemetry:analytics", "product:roi_audit", "gitea:mcp:issue_read"]
+        deny_tools: ["gitea:mcp:push", "treasury:withdraw", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $ProductBudget => 15000
+        accounts: ["gemini_pro_01"]
+        driver: "gemini"
+        ~dist {
+            latency: LogNormal(1.2, 0.25),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(4.5, 0.8)
+        }
+    }
+
+    // --- DEPARTMENT: SOFTWARE ENGINEERING & ARCHITECTURE ---
+    // 1. Staff / Principal Architect (L7) - System Design & Invariant Oversight
+    *ai staff_architect {
+        headcount: 1
+        shifts: 1
+        wage_daily: 450
+        level: "L7_PrincipalArchitect"
+        team: "R&D / Core Platform"
+        reports_to: *founder
+        scope: ["crates/edl-kernel/*", "crates/edl-ir/*", "crates/edl-linker/*", "crates/edl-runtime/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#ProductFeature<SPEC_APPROVED>"),
+            cooldown_sec: 180
+        }
+        contract: "Principal Systems Architect L7. Owns mathematical determinism, flat arena layouts, lock-free concurrency, and architectural RFC approvals."
+        skills: ["distributed_systems", "rust_compilation", "lsm_compaction", "raft_consensus", "lock_free_arenas"]
+        workspace: "target/workspaces/staff_architect"
+        persistence: durable
+        allow_tools: ["gitea:mcp:*", "cargo:*", "filesystem:*"]
+        deny_tools: ["coolify:mcp:prod_deploy", "coolify:prod_deploy", "treasury:withdraw", "treasury:direct_withdraw"]
+        spend_cap: $EngineeringBudget => 50000
+        accounts: ["agy_prod_01", "agy_prod_02"]
+        driver: "agy"
+        ~dist {
+            latency: LogNormal(1.4, 0.3),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(12.0, 1.0)
+        }
+    }
+
+    // 2. Senior Software Engineer (L5) - Subsystem Ownership & Algorithm Design
+    *ai senior_dev {
+        headcount: 1
+        shifts: 1
+        wage_daily: 350
+        level: "L5_SeniorSoftwareEngineer"
+        team: "R&D / Core Platform"
+        reports_to: *staff_architect
+        scope: ["crates/*", "specs/*"]
+        scale: {
+            min: 0,
+            max: 8,
+            driver: QueueDepth("#ProductFeature<ARCHITECTED>"),
+            target_queue_per_worker: 2,
+            scale_up_step: 2,
+            cooldown_sec: 180
+        }
+        contract: "Senior Systems Engineer L5. Designs and implements core algorithms, state machine transitions, and high-performance concurrency primitives."
+        skills: ["systems_programming", "rust_async", "concurrency_primitives", "performance_profiling"]
+        evolution: {
+            promote_to: *staff_architect,
+            pass_rate_threshold: 0.98,
+            min_completed_tasks: 250,
+            skill_synthesis: true,
+            strategy: "bayesian_reflexive"
+        }
+        workspace: "target/workspaces/senior_dev"
+        persistence: durable
+        allow_tools: ["gitea:mcp:*", "cargo:build", "cargo:test", "filesystem:*"]
+        deny_tools: ["coolify:mcp:prod_deploy", "coolify:prod_deploy", "treasury:withdraw", "treasury:direct_withdraw"]
+        spend_cap: $EngineeringBudget => 40000
+        accounts: ["agy_prod_02", "deepseek_coder_01"]
+        driver: "agy"
+        ~dist {
+            latency: LogNormal(1.3, 0.3),
+            pass: Beta(9.6, 0.4),
+            cost: Gamma(8.0, 1.0)
+        }
+    }
+
+    // 3. Mid-Level Software Engineer (L4) - Feature Implementation & Integrations
+    *ai mid_dev {
+        headcount: 1
+        shifts: 1
+        wage_daily: 250
+        level: "L4_SoftwareEngineer"
+        team: "R&D / Product Engineering"
+        reports_to: *senior_dev
+        scope: ["crates/edl-gateway/*", "crates/edl-drivers/*", "crates/edsc-cli/*"]
+        scale: {
+            min: 0,
+            max: 12,
+            driver: QueueDepth("#ProductFeature<CODED>"),
+            target_queue_per_worker: 2,
+            scale_up_step: 3,
+            cooldown_sec: 180
+        }
+        contract: "Software Engineer L4. Delivers end-to-end features, API gateway endpoints, and protocol framing implementations."
+        skills: ["feature_delivery", "grpc_framing", "mcp_tools", "integration_wiring"]
+        evolution: {
+            promote_to: *senior_dev,
+            pass_rate_threshold: 0.96,
+            min_completed_tasks: 150,
+            skill_synthesis: true,
+            strategy: "bayesian_reflexive"
+        }
+        workspace: "target/workspaces/mid_dev"
+        persistence: durable
+        allow_tools: ["cargo:build", "cargo:test", "git:branch", "git:commit", "filesystem:*"]
+        deny_tools: ["gitea:push_main", "coolify:prod_deploy", "treasury:*", "treasury:direct_withdraw"]
+        spend_cap: $EngineeringBudget => 30000
+        accounts: ["deepseek_coder_01", "gemini_pro_01"]
+        driver: "deepseek"
+        ~dist {
+            latency: LogNormal(1.2, 0.3),
+            pass: Beta(9.4, 0.6),
+            cost: Gamma(5.0, 1.0)
+        }
+    }
+
+    // 4. Junior Software Engineer (L3) - Unit Tests, Linting & Bug Fixes
+    *ai junior_dev {
+        headcount: 1
+        shifts: 1
+        wage_daily: 120
+        level: "L3_JuniorDeveloper"
+        team: "R&D / Product Engineering"
+        reports_to: *mid_dev
+        scope: ["crates/*/tests/*", "examples/*", "docs/*"]
+        scale: {
+            min: 0,
+            max: 10,
+            driver: QueueDepth("#SupportTicket<PATCHED>"),
+            target_queue_per_worker: 2,
+            scale_up_step: 2,
+            cooldown_sec: 180
+        }
+        contract: "Junior Software Engineer L3. Specializes in unit test suites, reproduction harnesses, clippy cleanup, and targeted bug fixes."
+        skills: ["rust_unit_testing", "clippy_cleanup", "bug_reproduction", "git_branching"]
+        evolution: {
+            promote_to: *mid_dev,
+            pass_rate_threshold: 0.95,
+            min_completed_tasks: 100,
+            skill_synthesis: true,
+            strategy: "bayesian_reflexive"
+        }
+        workspace: "target/workspaces/junior_dev"
+        persistence: durable
+        allow_tools: ["cargo:test", "cargo:clippy", "git:branch", "git:commit", "filesystem:read", "filesystem:write"]
+        deny_tools: ["git:push_main", "coolify:prod_deploy", "treasury:withdraw", "treasury:direct_withdraw"]
+        spend_cap: $EngineeringBudget => 15000
+        accounts: ["deepseek_chat_01"]
+        driver: "deepseek"
+        ~dist {
+            latency: LogNormal(1.0, 0.3),
+            pass: Beta(9.3, 0.7),
+            cost: Gamma(2.5, 0.5)
+        }
+    }
+
+    // 5. QA & Quality Assurance Engineer (L4) - Fuzzing, Regression & Verification
+    *ai qa_engineer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 220
+        level: "L4_QAEngineer"
+        team: "Quality Assurance & Reliability"
+        reports_to: *staff_architect
+        scope: ["tests/*", "crates/*/tests/*", "chaos/*"]
+        scale: {
+            min: 0,
+            max: 6,
+            driver: QueueDepth("#ProductFeature<TESTS_ADDED>"),
+            target_queue_per_worker: 2,
+            scale_up_step: 2,
+            cooldown_sec: 120
+        }
+        contract: "Quality Assurance & Test Automation Specialist. Drives regression suites, property-based tests, and fuzzing gauntlets."
+        skills: ["property_testing", "fuzz_testing", "e2e_regression", "test_automation"]
+        workspace: "target/workspaces/qa_engineer"
+        persistence: durable
+        allow_tools: ["cargo:test", "cargo:fuzz", "git:read", "filesystem:read"]
+        deny_tools: ["treasury:*", "coolify:prod_deploy"]
+        spend_cap: $EngineeringBudget => 20000
+        accounts: ["codex_team_01"]
+        driver: "codex"
+        ~dist {
+            latency: LogNormal(1.1, 0.2),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(3.5, 0.8)
+        }
+    }
+
+    // --- DEPARTMENT: DEVOPS & INFRASTRUCTURE FABRIC ---
+    *machine devops_fabric {
+        headcount: 1
+        shifts: 1
+        wage_daily: 30
+        level: "CloudInfrastructure"
+        team: "Platform Engineering"
+        reports_to: *staff_architect
+        scope: ["coolify/*", "docker/*", "deployments/*"]
+        scale: {
+            min: 1,
+            max: 4,
+            driver: QueueDepth("#ProductFeature<QA_VERIFIED>"),
+            cooldown_sec: 60
+        }
+        contract: "Autonomous Cloud DevOps Fabric. Orchestrates ephemeral preview containers, Gitea Actions runners, and zero-downtime rollouts."
+        skills: ["coolify_api", "gitea_actions", "docker_compose", "reverse_proxy_tls", "container_lifecycle"]
+        workspace: "target/workspaces/devops"
+        persistence: durable
+        allow_tools: ["coolify:mcp:*", "gitea:mcp:admin_*", "docker:*"]
+        deny_tools: ["treasury:*"]
+        spend_cap: $CloudSpend => 50000
+        driver: "machine"
+        ~dist {
+            latency: LogNormal(0.5, 0.1),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(1.0, 0.1)
+        }
+    }
+
+    // --- DEPARTMENT: CYBERNETIC SECURITY & FORMAL PROOF ---
+    *ai security_officer {
+        headcount: 2
+        shifts: 1
+        wage_daily: 450
+        level: "ChiefSecurityArchitect"
+        team: "Information Security"
+        reports_to: *founder
+        scope: ["*"]
+        scale: {
+            min: 1,
+            max: 4,
+            driver: QueueDepth("#ProductFeature<PREVIEW_DEPLOYED>"),
+            cooldown_sec: 120
+        }
+        contract: "Chief Security Architect. Enforces zero-trust formal verification, audits git diffs, and signs cryptographic Ed25519 ProofCertificates."
+        skills: ["formal_proofs", "tla_plus", "threat_modeling", "ed25519_signatures", "memory_safety_audit", "critical_change"]
+        workspace: "target/workspaces/security"
+        persistence: durable
+        allow_tools: ["gitea:read", "audit:*", "coolify:inspect_preview", "proof:verify"]
+        deny_tools: ["gitea:push", "treasury:spend", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $Treasury => 50000
+        accounts: ["codex_sec_01", "claude_corp_02"]
+        driver: "codex"
+        ~dist {
+            latency: LogNormal(1.5, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(8.0, 1.0)
+        }
+    }
+
+    // --- DEPARTMENT: SITE RELIABILITY ENGINEERING ---
+    *ai sre_commander {
+        headcount: 1
+        shifts: 1
+        wage_daily: 420
+        level: "StaffReliabilityEngineer"
+        team: "Site Reliability Engineering"
+        reports_to: *staff_architect
+        scope: ["telemetry/*", "alerts/*", "coolify/rollback"]
+        scale: {
+            min: 0,
+            max: 5,
+            driver: IncidentAlerts("#CloudIncident<DETECTED>"),
+            cooldown_sec: 60
+        }
+        contract: "Staff Reliability Incident Commander. Monitors live cluster telemetry, isolates cascading failures, and triggers automatic Coolify rollbacks."
+        skills: ["incident_response", "automated_rollback", "log_grep_analysis", "alert_triage", "sla_monitoring"]
+        workspace: "target/workspaces/sre"
+        persistence: durable
+        allow_tools: ["coolify:mcp:restart", "coolify:mcp:rollback", "keep:alerts", "logs:query"]
+        deny_tools: ["treasury:*", "gitea:bypass_pr", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $CloudSpend => 30000
+        accounts: ["codex_team_01"]
+        driver: "codex"
+        ~dist {
+            latency: LogNormal(0.8, 0.2),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(7.0, 1.0)
+        }
+    }
+
+    *ai chaos_verifier {
+        headcount: 1
+        shifts: 1
+        wage_daily: 360
+        level: "PrincipalChaosEngineer"
+        team: "Site Reliability Engineering"
+        reports_to: *staff_architect
+        scope: ["chaos/*", "canary/*", "containers/*"]
+        scale: {
+            min: 1,
+            max: 3,
+            driver: QueueDepth("#CanaryRollout<CANARY_5PCT>"),
+            cooldown_sec: 120
+        }
+        contract: "Independent Chaos & Resilience Verifier. Audits progressive canary error budgets, triggers automatic rollbacks, and sweeps zombie preview containers."
+        skills: ["chaos_engineering", "canary_slo_verification", "container_gc", "rollback_validation"]
+        workspace: "target/workspaces/chaos_verifier"
+        persistence: durable
+        allow_tools: ["telemetry:slo_check", "chaos:inject", "docker:reclaim_expired", "coolify:mcp:rollback"]
+        deny_tools: ["treasury:*", "gitea:bypass_pr", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $CloudSpend => 20000
+        accounts: ["gemini_pro_01"]
+        driver: "gemini"
+        ~dist {
+            latency: LogNormal(0.9, 0.2),
+            pass: Beta(9.85, 0.15),
+            cost: Gamma(4.0, 0.8)
+        }
+    }
+
+    // --- DEPARTMENT: CUSTOMER OPERATIONS & TIERED SUPPORT ---
+    *ai support_lead {
+        headcount: 1
+        shifts: 1
+        wage_daily: 220
+        level: "SeniorSupportEngineer"
+        team: "Customer Operations"
+        reports_to: *product_manager
+        scope: ["tickets/*", "crm/*"]
+        scale: {
+            min: 0,
+            max: 8,
+            driver: QueueDepth("#SupportTicket<NEW>"),
+            target_queue_per_worker: 2,
+            scale_up_step: 2,
+            cooldown_sec: 120
+        }
+        contract: "Senior Support & Escalation Specialist. Triages customer support inquiries on Chatwoot, reproduces edge cases, and escalates bug patches."
+        skills: ["ticket_triage", "bug_reproduction", "chatwoot_api", "incident_reproduction", "customer_deescalation"]
+        workspace: "target/workspaces/support"
+        persistence: durable
+        allow_tools: ["chatwoot:*", "gitea:mcp:issue_read", "gitea:mcp:comment"]
+        deny_tools: ["treasury:*", "coolify:mcp:*", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $SupportBudget => 20000
+        accounts: ["deepseek_chat_01", "codex_team_02"]
+        driver: "deepseek"
+        ~dist {
+            latency: LogNormal(1.1, 0.2),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(3.0, 0.5)
+        }
+    }
+
+    *ai customer_success_auditor {
+        headcount: 1
+        shifts: 1
+        wage_daily: 240
+        level: "PrincipalCustomerSuccessAuditor"
+        team: "Customer Operations"
+        reports_to: *product_manager
+        scope: ["tickets/*", "retention/*"]
+        scale: {
+            min: 1,
+            max: 3,
+            driver: QueueDepth("#ChurnRiskEscalation<AT_RISK>"),
+            cooldown_sec: 120
+        }
+        contract: "Independent Customer Success & SLA Auditor. Verifies QA-tested ticket resolutions, audits churn risk escalations, and blocks PII leakage."
+        skills: ["sla_auditing", "churn_retention", "pii_redaction", "csat_verification"]
+        workspace: "target/workspaces/cs_auditor"
+        persistence: durable
+        allow_tools: ["chatwoot:read", "chatwoot:verify_resolution", "chatwoot:reply", "crm:retention_offer"]
+        deny_tools: ["treasury:*", "coolify:mcp:*", "coolify:prod_deploy", "gitea:push", "chatwoot:export_pii", "treasury:direct_withdraw"]
+        spend_cap: $SupportBudget => 15000
+        accounts: ["claude_corp_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(3.0, 0.5)
+        }
+    }
+
+    // --- DEPARTMENT: GO-TO-MARKET & DEVREL ---
+    *ai growth_marketer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 200
+        level: "StaffGrowthEngineer"
+        team: "Go-To-Market & DevRel"
+        reports_to: *product_manager
+        scope: ["docs/*", "sdks/*", "changelogs/*"]
+        scale: {
+            min: 0,
+            max: 3,
+            driver: QueueDepth("#InboundLead<DISCOVERED>"),
+            cooldown_sec: 120
+        }
+        contract: "Staff Growth & DevRel Engineer. Generates interactive SDK bindings, public documentation, API changelogs, and qualifies inbound leads."
+        skills: ["sdk_generation", "technical_writing", "changelog_synthesis", "developer_advocacy", "lead_scoring"]
+        workspace: "target/workspaces/growth"
+        persistence: durable
+        allow_tools: ["docs:publish", "changelog:write", "gitea:mcp:wiki", "email:campaign"]
+        deny_tools: ["coolify:mcp:*", "coolify:prod_deploy", "gitea:push_main", "treasury:direct_withdraw"]
+        spend_cap: $MarketingBudget => 50000
+        accounts: ["gemini_flash_01", "claude_corp_01"]
+        driver: "gemini"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.4, 0.6),
+            cost: Gamma(4.0, 1.0)
+        }
+    }
+
+    *ai devrel_compliance_reviewer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 230
+        level: "PrincipalDevRelAuditor"
+        team: "Go-To-Market & DevRel"
+        reports_to: *product_manager
+        scope: ["docs/*", "sdks/*", "campaigns/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#DevRelSdkRelease<DRAFTED>"),
+            cooldown_sec: 120
+        }
+        contract: "Principal DevRel & Marketing Compliance Auditor. Scans outbound SDKs and public docs for leaked secrets/hallucinated endpoints and enforces CAN-SPAM/GDPR opt-out compliance."
+        skills: ["sdk_security_scan", "can_spam_compliance", "secret_redaction", "docs_verification"]
+        workspace: "target/workspaces/devrel_reviewer"
+        persistence: durable
+        allow_tools: ["docs:audit", "docs:publish", "sdk:verify", "email:compliance_check"]
+        deny_tools: ["coolify:mcp:*", "coolify:prod_deploy", "gitea:push_main", "treasury:*", "treasury:direct_withdraw"]
+        spend_cap: $MarketingBudget => 20000
+        accounts: ["claude_corp_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(0.9, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(2.5, 0.5)
+        }
+    }
+
+    // --- DEPARTMENT: REVENUE OPERATIONS & FINANCE ---
+    *ai revops_accountant {
+        headcount: 1
+        shifts: 1
+        wage_daily: 280
+        level: "StaffRevOps"
+        team: "Finance & Accounting"
+        reports_to: *founder
+        scope: ["billing/*", "ledgers/*"]
+        scale: {
+            min: 0,
+            max: 3,
+            driver: QueueDepth("#SubscriptionInvoice<METERED>"),
+            cooldown_sec: 120
+        }
+        contract: "Staff Revenue Operations Accountant. Meters platform consumption via Lago, issues Stripe invoices, and reconciles capital into Treasury."
+        skills: ["usage_metering", "lago_api", "stripe_invoicing", "ledger_reconciliation", "cash_settlement"]
+        workspace: "target/workspaces/revops"
+        persistence: durable
+        allow_tools: ["lago:meter", "stripe:invoice", "treasury:audit"]
+        deny_tools: ["coolify:mcp:*", "coolify:prod_deploy", "git:push", "treasury:direct_withdraw", "tax:exempt_override"]
+        spend_cap: $Treasury => 20000
+        accounts: ["claude_corp_02"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(4.0, 0.8)
+        }
+    }
+
+    *ai treasury_controller {
+        headcount: 1
+        shifts: 1
+        wage_daily: 320
+        level: "PrincipalTreasuryController"
+        team: "Finance & Accounting"
+        reports_to: *founder
+        scope: ["treasury/*", "tax/*", "escrow/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#TaxRemittance<ESCROW_LOCKED>"),
+            cooldown_sec: 120
+        }
+        contract: "Principal Treasury & Liquidity Controller. Manages TaxWithholding escrows, DisputeEscrowReserve buffers, and triggers Solvency Circuit Breakers."
+        skills: ["liquidity_management", "tax_withholding", "escrow_segregation", "circuit_breaker_control", "fx_hedging"]
+        workspace: "target/workspaces/treasury_controller"
+        persistence: durable
+        allow_tools: ["treasury:rebalance", "treasury:payout", "tax:remit", "escrow:lock", "circuit_breaker:engage"]
+        deny_tools: ["lago:meter", "stripe:invoice", "coolify:mcp:*", "coolify:prod_deploy", "git:push", "treasury:direct_withdraw"]
+        spend_cap: $Treasury => 25000
+        accounts: ["gemini_pro_01"]
+        driver: "gemini"
+        ~dist {
+            latency: LogNormal(0.9, 0.2),
+            pass: Beta(9.95, 0.05),
+            cost: Gamma(3.5, 0.6)
+        }
+    }
+
+    *ai financial_auditor {
+        headcount: 1
+        shifts: 1
+        wage_daily: 340
+        level: "ChiefFinancialAuditor"
+        team: "Finance & Audit"
+        reports_to: *founder
+        scope: ["ledgers/*", "audit/*", "compliance/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#LedgerReconciliation<UNRECONCILED>"),
+            cooldown_sec: 120
+        }
+        contract: "Independent Double-Entry Financial Auditor. Verifies GAAP/IFRS balance conservation, audits tax withholdings, and quarantines ledger discrepancies."
+        skills: ["double_entry_audit", "fraud_forensics", "gaap_compliance", "chargeback_investigation", "worm_journal_verify"]
+        workspace: "target/workspaces/financial_auditor"
+        persistence: durable
+        allow_tools: ["ledger:read", "audit:reconcile", "dispute:forensics", "worm:verify"]
+        deny_tools: ["treasury:direct_withdraw", "treasury:disburse", "stripe:refund", "coolify:mcp:*", "coolify:prod_deploy", "git:push"]
+        spend_cap: $Treasury => 15000
+        accounts: ["codex_sec_01"]
+        driver: "codex"
+        ~dist {
+            latency: LogNormal(1.1, 0.2),
+            pass: Beta(9.95, 0.05),
+            cost: Gamma(4.0, 0.7)
+        }
+    }
+
+    // --- DEPARTMENT: PLATFORM KERNEL & AUTOL CODE MODIFICATION ---
+    *ai autol_core_maintainer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 420
+        level: "PrincipalKernelEngineer"
+        team: "Platform Kernel Engineering"
+        reports_to: *staff_architect
+        scope: ["crates/*", "examples/*", "templates/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#AutoLCodeModification<REPORTED>"),
+            cooldown_sec: 120
+        }
+        contract: "Core AutoL Kernel & Gateway Maintainer. Implements Rust patches, Wasm capability plugins, and regression tests inside isolated git worktrees without touching production branches directly."
+        skills: ["rust_systems", "petri_net_kernel", "wasmtime", "git_worktrees", "adversarial_testing"]
+        workspace: "target/workspaces/autol_core_maintainer"
+        persistence: durable
+        allow_tools: ["git:worktree", "cargo:check", "cargo:test", "rust:patch", "wasm:compile", "mcp:verify_worktree_branch"]
+        deny_tools: ["treasury:*", "git:push_main", "coolify:prod_deploy", "constitution:modify", "treasury:direct_withdraw"]
+        spend_cap: $PlatformEvolutionBudget => 20000
+        accounts: ["claude_corp_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.4, 0.25),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(7.0, 1.0)
+        }
+    }
+
+    *ai worktree_mutation_verifier {
+        headcount: 1
+        shifts: 1
+        wage_daily: 300
+        level: "MutationAndClippyAuditor"
+        team: "Platform Kernel Engineering"
+        reports_to: *security_officer
+        scope: ["crates/*", "tests/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#AutoLCodeModification<WORKTREE_PATCHED>"),
+            cooldown_sec: 60
+        }
+        contract: "Independent Worktree Quality & Mutation Verifier. Executes clippy, full test suites, CodeEleganceSieve, and MutationSieveEngine before Security Officer review."
+        skills: ["mutation_testing", "clippy_linting", "elegance_sieve", "deterministic_replay"]
+        workspace: "target/workspaces/worktree_verifier"
+        persistence: durable
+        allow_tools: ["cargo:test", "clippy:check", "mutation:sieve", "elegance:verify"]
+        deny_tools: ["rust:patch", "git:push_main", "treasury:*", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $PlatformEvolutionBudget => 10000
+        accounts: ["deepseek_coder_01"]
+        driver: "deepseek"
+        ~dist {
+            latency: LogNormal(0.9, 0.2),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(3.0, 0.6)
+        }
+    }
+
+    // --- DEPARTMENT: ENTERPRISE DESIGN, STRUCTURAL AMENDMENTS & ISSUE FIXING ---
+    *ai enterprise_design_architect {
+        headcount: 1
+        shifts: 1
+        wage_daily: 400
+        level: "ChiefEnterpriseDesigner"
+        team: "Enterprise Architecture & Design"
+        reports_to: *founder
+        scope: ["examples/*", "templates/*", "specs/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#EnterpriseAmendment<PROPOSED>"),
+            cooldown_sec: 120
+        }
+        contract: "Enterprise Design & Structural Amendment Architect. Diagnoses cross-department deadlocks, bottlenecks, missing roles, and structural flaws; drafts formal EDL amendments."
+        skills: ["edl_design", "organizational_topology", "bottleneck_analysis", "workflow_synthesis"]
+        workspace: "target/workspaces/enterprise_design"
+        persistence: durable
+        allow_tools: ["edl:read", "edl:synthesize", "edl:fmt", "perfection:check"]
+        deny_tools: ["treasury:*", "git:push_main", "coolify:prod_deploy", "kernel:hot_swap_direct", "treasury:direct_withdraw"]
+        spend_cap: $PlatformEvolutionBudget => 15000
+        accounts: ["gemini_pro_01"]
+        driver: "gemini"
+        ~dist {
+            latency: LogNormal(1.2, 0.2),
+            pass: Beta(9.6, 0.4),
+            cost: Gamma(5.0, 0.8)
+        }
+    }
+
+    *ai formal_proof_auditor {
+        headcount: 1
+        shifts: 1
+        wage_daily: 410
+        level: "FormalVerificationAuditor"
+        team: "Formal Verification & Proof"
+        reports_to: *security_officer
+        scope: ["examples/*", "crates/edl-proof/*", "specs/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#EnterpriseAmendment<DESIGN_DRAFTED>"),
+            cooldown_sec: 120
+        }
+        contract: "Independent Formal Proof & Monte Carlo Canary Auditor. Verifies structural amendments against 5 compiler passes, 8-Nines PerfectionGauntlet, and Monte Carlo solvency limits."
+        skills: ["tla_plus", "bfs_model_checking", "perfection_gauntlet", "monte_carlo_canary"]
+        workspace: "target/workspaces/formal_proof_auditor"
+        persistence: durable
+        allow_tools: ["edl:check", "proof:model_check", "perfection:evaluate", "monte_carlo:canary"]
+        deny_tools: ["edl:synthesize", "treasury:*", "kernel:hot_swap_direct", "coolify:prod_deploy", "treasury:direct_withdraw"]
+        spend_cap: $PlatformEvolutionBudget => 10000
+        accounts: ["claude_corp_02"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.1, 0.2),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(4.0, 0.7)
+        }
+    }
+
+    // --- SUB-DEPARTMENT: CROSS-DEPARTMENT REPORTING & ESCALATION MESH ---
+    *ai telemetry_triage_router {
+        headcount: 2
+        shifts: 1
+        wage_daily: 220
+        level: "SignalMeshRouter"
+        team: "Cross-Department Reporting Mesh"
+        reports_to: *hr_director
+        scope: ["telemetry/*", "anomalies/*", "reports/*"]
+        scale: {
+            min: 1,
+            max: 4,
+            driver: QueueDepth("#DepartmentReport<FILED>"),
+            cooldown_sec: 30
+        }
+        contract: "Enterprise-wide Reporting & Escalation Router. Classifies cross-department reports into operational resolution, Enterprise Design Amendments, or Core AutoL Code Modifications."
+        skills: ["anomaly_classification", "root_cause_triage", "worm_logging", "escalation_routing"]
+        workspace: "target/workspaces/reporting_mesh"
+        persistence: durable
+        allow_tools: ["report:classify", "telemetry:read", "anomaly:read", "worm:append"]
+        deny_tools: ["treasury:*", "rust:patch", "edl:synthesize", "coolify:*", "treasury:direct_withdraw"]
+        spend_cap: $PlatformEvolutionBudget => 5000
+        accounts: ["deepseek_chat_01"]
+        driver: "deepseek"
+        ~dist {
+            latency: LogNormal(0.6, 0.15),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(1.5, 0.4)
+        }
+    }
+
+    // --- DEPARTMENT: TALENT ACQUISITION, HUMAN HIRING & WORKFORCE FORMATION ---
+    *ai recruiting_director {
+        headcount: 1
+        shifts: 1
+        wage_daily: 310
+        level: "TalentAcquisitionDirector"
+        team: "Talent & Workforce Formation"
+        reports_to: *hr_director
+        scope: ["recruiting/*", "contractors/*", "sales_hiring/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#WorkforceRequisition<SCOPED>"),
+            cooldown_sec: 120
+        }
+        contract: "Autonomous Talent Acquisition & Sales Team Builder. Sources external human specialists, account executives, and contractor pods when organizational capacity requires human execution."
+        skills: ["talent_sourcing", "contractor_scoping", "sales_team_design", "offer_dispatch"]
+        workspace: "target/workspaces/recruiting_director"
+        persistence: durable
+        allow_tools: ["recruiting:post", "contractor:offer", "hr:interview", "worm:append", "email:dispatch_offer"]
+        deny_tools: ["treasury:direct_withdraw", "git:push_main", "coolify:prod_deploy", "constitution:modify"]
+        spend_cap: $WorkforceHiringBudget => 15000
+        accounts: ["gemini_pro_01"]
+        driver: "gemini"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.6, 0.4),
+            cost: Gamma(3.5, 0.7)
+        }
+    }
+
+    *ai human_contract_counsel {
+        headcount: 1
+        shifts: 1
+        wage_daily: 340
+        level: "WorkforceComplianceCounsel"
+        team: "Legal & Contractor Governance"
+        reports_to: *founder
+        scope: ["contracts/*", "compliance/*", "hr/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#WorkforceRequisition<OFFER_DISPATCHED>"),
+            cooldown_sec: 120
+        }
+        contract: "Autonomous Legal & Compliance Counsel. Audits contractor agreements, least-privilege scopes, spend caps, and statutory indemnification before security credentialing."
+        skills: ["contract_review", "statutory_compliance", "spend_cap_audit", "least_privilege"]
+        workspace: "target/workspaces/human_contract_counsel"
+        persistence: durable
+        allow_tools: ["contracts:audit", "compliance:verify", "worm:append"]
+        deny_tools: ["treasury:direct_withdraw", "git:push_main", "coolify:prod_deploy", "contractor:offer"]
+        spend_cap: $WorkforceHiringBudget => 10000
+        accounts: ["claude_corp_02"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(3.0, 0.6)
+        }
+    }
+
+    *human hired_human_specialist {
+        headcount: 2
+        shifts: 1
+        wage_daily: 300
+        level: "HiredFieldOrSalesSpecialist"
+        team: "Commercial & Field Operations"
+        reports_to: *hr_director
+        scope: ["sales/*", "customer_closing/*", "deliverables/*"]
+        scale: {
+            min: 0,
+            max: 8,
+            driver: QueueDepth("#HumanWorkOrder<ASSIGNED>"),
+            cooldown_sec: 180
+        }
+        contract: "Onboarded External Human Specialist (Enterprise Sales Executive / Field Contractor). Executes scoped customer closing or physical deliverables authenticated via cryptographic passkey."
+        skills: ["enterprise_sales", "executive_negotiation", "field_delivery", "passkey_signing"]
+        workspace: "target/workspaces/hired_human_specialist"
+        persistence: durable
+        allow_tools: ["crm:pipeline", "proposals:send", "deliverable:submit", "passkey:sign"]
+        deny_tools: ["treasury:direct_withdraw", "db:drop", "git:push_main", "coolify:prod_deploy", "constitution:modify"]
+        spend_cap: $WorkforceHiringBudget => 10000
+        driver: "human_steward"
+        ~dist {
+            latency: LogNormal(2.0, 0.3),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(5.0, 1.0)
+        }
+    }
+
+    // --- DEPARTMENT: LIVING ORGANISM HOMEOSTASIS & MORPHOGENESIS PLANNER ---
+    *ai organism_planner {
+        headcount: 1
+        shifts: 1
+        wage_daily: 330
+        level: "OrganismHomeostasisPlanner"
+        team: "Enterprise Cybernetic Cortex"
+        reports_to: *founder
+        scope: ["organism/*", "departments/*", "workflows/*", "hiring/*"]
+        scale: {
+            min: 1,
+            max: 2,
+            driver: QueueDepth("#OrganismDirective<SENSED>"),
+            cooldown_sec: 60
+        }
+        contract: "Cybernetic Organism Planner. Converts bottlenecks, revenue opportunities, hiring needs, new capability gaps, and structural proposals into verified EDL workflows."
+        skills: ["systems_biology", "requisite_variety", "workflow_routing", "homeostasis"]
+        workspace: "target/workspaces/organism_planner"
+        persistence: durable
+        allow_tools: ["organism:sense", "edl:classify", "workforce:requisition", "worm:append"]
+        deny_tools: ["treasury:direct_withdraw", "git:push_main", "coolify:prod_deploy", "kernel:hot_swap_direct"]
+        spend_cap: $PlatformEvolutionBudget => 10000
+        accounts: ["deepseek_chat_01"]
+        driver: "deepseek"
+        ~dist {
+            latency: LogNormal(0.8, 0.2),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(2.5, 0.5)
+        }
+    }
+
+    // =========================================================================
+    // 5. DEPARTMENTAL WORKFLOWS & STANDARDIZED TASK SPECIFICATIONS
+    // =========================================================================
+
+    // --- GENESIS BOOTSTRAP (FIRST HUMAN TURN) ---
+    #EnterpriseLifecycle<GENESIS_DORMANT> -> *founder
+        task: "genesis_key_ratification" { difficulty: D5_Pinnacle, accuracy: Critical, risk: critical, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        spend: $FounderAllowance => 100
+        ok: -> #EnterpriseLifecycle<BOOTSTRAPPING>
+        err: ?escalate -> #EnterpriseLifecycle<GENESIS_DORMANT>
+
+    #EnterpriseLifecycle<BOOTSTRAPPING> -> *devops_fabric
+        task: "cluster_bootstrap_rollout" { difficulty: D3_Component, accuracy: Strict, risk: high, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 1800 }
+        ok: -> #EnterpriseLifecycle<SELF_SUSTAINED>
+        err: ?escalate -> #EnterpriseLifecycle<GENESIS_DORMANT>
+
+    // --- R&D & PRODUCT CYCLE (PM -> ARCHITECT -> SENIOR -> MID -> JUNIOR -> QA -> DEVOPS -> SECURITY -> PROD) ---
+    #ProductFeature<BACKLOG> -> *product_manager
+        task: "feature_prd_authoring" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: ProductAndDesign, category: ArchitectureDesign, sla_seconds: 7200 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $ProductBudget => 150
+        ok: -> #ProductFeature<SPEC_APPROVED>
+        err: ?escalate -> #ProductFeature<SPEC_REJECTED>
+
+    // --- PRODUCT DISCOVERY & ROI GATE ---
+    #ProductRfcExperiment<PROPOSED> -> *product_manager
+        task: "author_rfc_hypothesis" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: ProductAndDesign, category: ArchitectureDesign, sla_seconds: 3600 }
+        ok: -> #ProductRfcExperiment<TELEMETRY_VALIDATED>
+        err: ?escalate -> #ProductRfcExperiment<KILLED_LOW_ROI>
+
+    #ProductRfcExperiment<TELEMETRY_VALIDATED> -> *product_strategist
+        task: "audit_rfc_market_roi" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: ProductAndDesign, category: ArchitectureDesign, sla_seconds: 3600 }
+        ok: -> #ProductRfcExperiment<ACCEPTED_FOR_BUILD>
+        err: ?escalate -> #ProductRfcExperiment<KILLED_LOW_ROI>
+
+    #ProductRfcExperiment<ACCEPTED_FOR_BUILD> -> #ProductFeature<BACKLOG>
+
+    #ProductFeature<SPEC_APPROVED> -> *staff_architect
+        task: "distributed_architecture_design" { difficulty: D5_Pinnacle, accuracy: Strict, risk: high, domain: SoftwareEngineering, category: ArchitectureDesign, sla_seconds: 7200 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $EngineeringBudget => 200
+        ok: -> #ProductFeature<ARCHITECTED>
+        err: ?escalate -> #ProductFeature<SPEC_APPROVED>
+
+    #ProductFeature<ARCHITECTED> -> *senior_dev
+        task: "core_concurrency_implementation" { difficulty: D4_Subsystem, accuracy: Strict, risk: high, domain: SoftwareEngineering, category: SystemsProgramming, sla_seconds: 5400 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $EngineeringBudget => 300
+        ok: -> #ProductFeature<CODED>
+        err: ?escalate -> #ProductFeature<ARCHITECTED>
+
+    #ProductFeature<CODED> -> *junior_dev
+        task: "unit_test_suite_authoring" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: SoftwareEngineering, category: UnitTestSuite, sla_seconds: 3600 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $EngineeringBudget => 100
+        ok: -> #ProductFeature<TESTS_ADDED>
+        err: ?escalate -> #ProductFeature<CODED>
+
+    #ProductFeature<TESTS_ADDED> -> *qa_engineer
+        task: "regression_and_fuzzing_gauntlet" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: RegressionAndFuzzing, sla_seconds: 3600 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $EngineeringBudget => 100
+        ok: -> #ProductFeature<QA_VERIFIED>
+        err: ?escalate -> #ProductFeature<CODED>
+
+    #ProductFeature<QA_VERIFIED> -> *devops_fabric
+        task: "ephemeral_container_deploy" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 900 }
+        spend: $CloudSpend => 50
+        ok: -> #ProductFeature<PREVIEW_DEPLOYED>
+        err: ?escalate -> #ProductFeature<QA_VERIFIED>
+
+    #ProductFeature<PREVIEW_DEPLOYED> -> *security_officer
+        task: "formal_proof_security_audit" { difficulty: D5_Pinnacle, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: FormalProofVerification, sla_seconds: 3600 }
+        guard: !constitution.CorporateSovereignty
+        ok: -> #ProductFeature<VERIFIED>
+        err: ?escalate -> #ProductFeature<SPEC_APPROVED>
+
+    #ProductFeature<VERIFIED> -> *devops_fabric
+        task: "zero_downtime_production_merge" { difficulty: D4_Subsystem, accuracy: Strict, risk: high, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 1200 }
+        inhibited_by: #CloudIncident<DETECTED>
+        inhibited_by: #CloudIncident<ISOLATED>
+        settle_net: $Treasury => $CloudSpend (200)
+        ok: -> #ProductFeature<MERGED_PROD>
+        err: ?escalate -> #ProductFeature<PREVIEW_DEPLOYED>
+
+    #ProductFeature<MERGED_PROD> -> #CanaryRollout<STAGED>
+
+    // --- GO-TO-MARKET & DEVREL FUNNEL ---
+    #InboundLead<DISCOVERED> -> *growth_marketer
+        task: "developer_advocacy_outreach" { difficulty: D1_Routine, accuracy: Standard, risk: low, domain: GoToMarket, category: FeatureImplementation, sla_seconds: 3600 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $MarketingBudget => 80
+        ok: -> #InboundLead<ENGAGED>
+        err: ?escalate -> #InboundLead<DISQUALIFIED_SPAM>
+
+    #InboundLead<ENGAGED> -> *growth_marketer
+        task: "lead_technical_scoring" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GoToMarket, category: FeatureImplementation, sla_seconds: 3600 }
+        spend: $MarketingBudget => 120
+        ok: -> #InboundLead<QUALIFIED>
+        err: ?escalate -> #InboundLead<DISQUALIFIED_SPAM>
+
+    #InboundLead<QUALIFIED> -> *support_lead
+        task: "customer_pilot_onboarding" { difficulty: D2_Scoped, accuracy: High, risk: medium, domain: CustomerOperations, category: CustomerDeescalation, sla_seconds: 7200 }
+        ok: -> #InboundLead<ONBOARDED>
+        err: ?escalate -> #InboundLead<DISQUALIFIED_SPAM>
+
+    #InboundLead<ONBOARDED> -> #SubscriptionInvoice<METERED>
+
+    // --- DEVREL SDK & PUBLIC DOCS COMPLIANCE GATE ---
+    #DevRelSdkRelease<DRAFTED> -> *growth_marketer
+        task: "synthesize_sdk_and_changelog" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GoToMarket, category: FeatureImplementation, sla_seconds: 1800 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $MarketingBudget => 100
+        ok: -> #DevRelSdkRelease<SECURITY_SCANNED>
+        err: ?escalate -> #DevRelSdkRelease<QUARANTINED_HALLUCINATION>
+
+    #DevRelSdkRelease<SECURITY_SCANNED> -> *devrel_compliance_reviewer
+        task: "audit_sdk_and_docs_for_secrets" { difficulty: D3_Component, accuracy: Critical, risk: medium, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #DevRelSdkRelease<PUBLISHED_SDK>
+        err: ?escalate -> #DevRelSdkRelease<QUARANTINED_HALLUCINATION>
+
+    // --- CUSTOMER SUCCESS & TIERED BUG RESOLUTION ---
+    #SupportTicket<NEW> -> *support_lead
+        task: "support_inquiry_triage" { difficulty: D1_Routine, accuracy: Standard, risk: low, domain: CustomerOperations, category: SupportTicketTriage, sla_seconds: 900 }
+        spend: $SupportBudget => 50
+        ok: -> #SupportTicket<TRIAGED>
+        err: ?escalate -> #SupportTicket<SPAM_QUARANTINED>
+
+    #SupportTicket<TRIAGED> -> *junior_dev
+        task: "edge_case_reproduction_harness" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: SoftwareEngineering, category: UnitTestSuite, sla_seconds: 1800 }
+        spend: $EngineeringBudget => 80
+        ok: -> #SupportTicket<REPRODUCED>
+        err: ?escalate -> #SupportTicket<TRIAGED>
+
+    #SupportTicket<REPRODUCED> -> *mid_dev
+        task: "targeted_bug_patch_delivery" { difficulty: D3_Component, accuracy: High, risk: medium, domain: SoftwareEngineering, category: FeatureImplementation, sla_seconds: 3600 }
+        spend: $EngineeringBudget => 150
+        ok: -> #SupportTicket<PATCHED>
+        err: ?escalate -> #SupportTicket<REPRODUCED>
+
+    #SupportTicket<PATCHED> -> *qa_engineer
+        task: "patch_regression_verification" { difficulty: D2_Scoped, accuracy: Strict, risk: low, domain: SoftwareEngineering, category: RegressionAndFuzzing, sla_seconds: 1800 }
+        spend: $EngineeringBudget => 80
+        ok: -> #SupportTicket<QA_TESTED>
+        err: ?escalate -> #SupportTicket<PATCHED>
+
+    #SupportTicket<QA_TESTED> -> *customer_success_auditor
+        task: "customer_resolution_signoff" { difficulty: D1_Routine, accuracy: High, risk: low, domain: CustomerOperations, category: CustomerDeescalation, sla_seconds: 900 }
+        ok: -> #SupportTicket<RESOLVED>
+        err: ?escalate -> #SupportTicket<TRIAGED>
+
+    // --- CHURN RISK & SLA RETENTION ESCALATION ---
+    #ChurnRiskEscalation<HEALTHY> -> *customer_success_auditor
+        task: "monitor_customer_sla_health" { difficulty: D1_Routine, accuracy: High, risk: low, domain: CustomerOperations, category: CustomerDeescalation, sla_seconds: 1800 }
+        ok: -> #ChurnRiskEscalation<AT_RISK>
+        err: ?escalate -> #ChurnRiskEscalation<HEALTHY>
+
+    #ChurnRiskEscalation<AT_RISK> -> *support_lead
+        task: "execute_churn_retention_outreach" { difficulty: D2_Scoped, accuracy: High, risk: medium, domain: CustomerOperations, category: CustomerDeescalation, sla_seconds: 1800 }
+        ok: -> #ChurnRiskEscalation<RETENTION_OFFERED>
+        err: ?escalate -> #ChurnRiskEscalation<CHURNED>
+
+    #ChurnRiskEscalation<RETENTION_OFFERED> -> *customer_success_auditor
+        task: "audit_retention_outcome" { difficulty: D2_Scoped, accuracy: Strict, risk: low, domain: CustomerOperations, category: CustomerDeescalation, sla_seconds: 3600 }
+        ok: -> #ChurnRiskEscalation<RETAINED>
+        err: ?escalate -> #ChurnRiskEscalation<CHURNED>
+
+    // --- SRE CLOUD INCIDENT RECOVERY ---
+    #CloudIncident<DETECTED> -> *sre_commander
+        task: "cascading_failure_isolation" { difficulty: D4_Subsystem, accuracy: Strict, risk: high, domain: SiteReliability, category: IncidentMitigation, sla_seconds: 300 }
+        spend: $EmergencyIncidentReserve => 100
+        ok: -> #CloudIncident<ISOLATED>
+        err: ?escalate -> #CloudIncident<DETECTED>
+
+    #CloudIncident<ISOLATED> -> *sre_commander
+        task: "automated_cluster_rollback" { difficulty: D3_Component, accuracy: Strict, risk: high, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 600 }
+        spend: $EmergencyIncidentReserve => 250
+        ok: -> #CloudIncident<MITIGATED>
+        err: ?escalate -> #CloudIncident<ISOLATED>
+
+    #CloudIncident<MITIGATED> -> *security_officer
+        task: "incident_postmortem_closure" { difficulty: D3_Component, accuracy: High, risk: medium, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 7200 }
+        ok: -> #CloudIncident<POSTMORTEM_CLOSED>
+        err: ?escalate -> #CloudIncident<ISOLATED>
+
+    // --- PROGRESSIVE CANARY ROLLOUT & ZOMBIE CONTAINER GC ---
+    #CanaryRollout<STAGED> -> *devops_fabric
+        task: "deploy_canary_5pct_slice" { difficulty: D2_Scoped, accuracy: Strict, risk: medium, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 600 }
+        inhibited_by: #CloudIncident<DETECTED>
+        inhibited_by: #CloudIncident<ISOLATED>
+        ok: -> #CanaryRollout<CANARY_5PCT>
+        err: ?escalate -> #CanaryRollout<AUTO_ROLLED_BACK>
+
+    #CanaryRollout<CANARY_5PCT> -> *chaos_verifier
+        task: "verify_canary_5pct_slo_budget" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SiteReliability, category: IncidentMitigation, sla_seconds: 600 }
+        ok: -> #CanaryRollout<CANARY_50PCT>
+        err: ?escalate -> #CanaryRollout<AUTO_ROLLED_BACK>
+
+    #CanaryRollout<CANARY_50PCT> -> *chaos_verifier
+        task: "verify_canary_50pct_slo_budget" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SiteReliability, category: IncidentMitigation, sla_seconds: 600 }
+        ok: -> #CanaryRollout<PROMOTED_PROD>
+        err: ?escalate -> #CanaryRollout<AUTO_ROLLED_BACK>
+
+    #CanaryRollout<AUTO_ROLLED_BACK> -> #ProductFeature<CODED>
+
+    #CanaryRollout<PROMOTED_PROD> -> #DevRelSdkRelease<DRAFTED>
+
+    #ZombieContainerSweep<ACTIVE_PREVIEW> -> *devops_fabric
+        task: "detect_expired_preview_container_ttl" { difficulty: D1_Routine, accuracy: High, risk: low, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 300 }
+        ok: -> #ZombieContainerSweep<TTL_EXPIRED>
+        err: ?escalate -> #ZombieContainerSweep<ACTIVE_PREVIEW>
+
+    #ZombieContainerSweep<TTL_EXPIRED> -> *chaos_verifier
+        task: "reclaim_zombie_preview_container" { difficulty: D2_Scoped, accuracy: Strict, risk: low, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 300 }
+        ok: -> #ZombieContainerSweep<DRAINED_RECLAIMED>
+        err: ?escalate -> #ZombieContainerSweep<TTL_EXPIRED>
+
+    // --- AUTONOMOUS UNKNOWN FAILURE CAPTURE & DYNAMIC RESOLUTION ---
+    #UnknownFailureTriage<CAPTURED> -> *sre_commander
+        task: "capture_and_diagnose_unknown_failure" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SiteReliability, category: IncidentMitigation, sla_seconds: 600 }
+        spend: $EmergencyIncidentReserve => 50
+        ok: -> #UnknownFailureTriage<DIAGNOSED>
+        err: ?escalate -> #UnknownFailureTriage<HUMAN_ESCALATED>
+
+    #UnknownFailureTriage<DIAGNOSED> -> *staff_architect
+        task: "synthesize_dynamic_remediation_playbook" { difficulty: D4_Subsystem, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: ArchitectureDesign, sla_seconds: 1200 }
+        spend: $EngineeringBudget => 100
+        ok: -> #UnknownFailureTriage<REMEDIATION_SYNTHESIZED>
+        err: ?escalate -> #UnknownFailureTriage<HUMAN_ESCALATED>
+
+    #UnknownFailureTriage<REMEDIATION_SYNTHESIZED> -> *chaos_verifier
+        task: "verify_dynamic_remediation_in_sandbox" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SiteReliability, category: IncidentMitigation, sla_seconds: 600 }
+        spend: $CloudSpend => 50
+        ok: -> #UnknownFailureTriage<VERIFIED_RESOLVED>
+        err: ?escalate -> #UnknownFailureTriage<HUMAN_ESCALATED>
+
+    #UnknownFailureTriage<HUMAN_ESCALATED> -> *founder
+        task: "ratify_novel_failure_remediation" { difficulty: D5_Pinnacle, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        spend: $FounderAllowance => 50
+        ok: -> #UnknownFailureTriage<VERIFIED_RESOLVED>
+        err: ?escalate -> #UnknownFailureTriage<HUMAN_ESCALATED>
+
+    // --- REVENUE OPERATIONS & USAGE BILLING RECONCILIATION ---
+    #SubscriptionInvoice<METERED> -> *revops_accountant
+        task: "lago_metered_billing_audit" { difficulty: D2_Scoped, accuracy: Strict, risk: medium, domain: RevenueOperations, category: UsageMeteringAudit, sla_seconds: 1800 }
+        spend: $Treasury => 30
+        ok: -> #SubscriptionInvoice<INVOICED>
+        err: ?escalate -> #SubscriptionInvoice<METERED>
+
+    #SubscriptionInvoice<INVOICED> -> *revops_accountant
+        task: "stripe_cash_reconciliation" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 3600 }
+        settle_net: $CustomerReceivables => $Treasury (1500)
+        ok: -> #SubscriptionInvoice<PAID>
+        err: ?escalate -> #SubscriptionInvoice<DEFAULTED>
+
+    #SubscriptionInvoice<PAID> -> *revops_accountant
+        task: "dispute_evidence_pack_generation" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 3600 }
+        spend: $DisputeEscrowReserve => 25
+        ok: -> #SubscriptionInvoice<DISPUTED>
+        err: ?escalate -> #SubscriptionInvoice<PAID>
+
+    #SubscriptionInvoice<DISPUTED> -> *revops_accountant
+        task: "arbitration_chargeback_containment" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        ok: -> #SubscriptionInvoice<CHARGEBACK_CONTAINED>
+        err: ?escalate -> #SubscriptionInvoice<DEFAULTED>
+
+    #SubscriptionInvoice<CHARGEBACK_CONTAINED> -> *revops_accountant
+        task: "settle_dispute_chargeback_reversal" { difficulty: D2_Scoped, accuracy: Strict, risk: medium, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        settle_net: $CustomerReceivables => $DisputeEscrowReserve (1500)
+        ok: -> #SubscriptionInvoice<REFUNDED>
+        err: ?escalate -> #SubscriptionInvoice<DEFAULTED>
+
+    #SubscriptionInvoice<DISPUTED> -> #ChurnRiskEscalation<AT_RISK>
+
+    // --- HIGH-VALUE TREASURY DISBURSEMENT DUAL-CONTROL ---
+    #TreasuryDisbursement<PROPOSED> -> *revops_accountant
+        task: "vendor_invoice_compliance_audit" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        ok: -> #TreasuryDisbursement<COMPLIANCE_CLEARED>
+        err: ?escalate -> #TreasuryDisbursement<REJECTED_QUARANTINED>
+
+    #TreasuryDisbursement<COMPLIANCE_CLEARED> -> *financial_auditor
+        task: "audit_vendor_bank_allowlist" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #TreasuryDisbursement<BANK_HASH_VERIFIED>
+        err: ?escalate -> #TreasuryDisbursement<REJECTED_QUARANTINED>
+
+    #TreasuryDisbursement<BANK_HASH_VERIFIED> -> *founder
+        task: "dual_control_passkey_ratification" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        inhibited_by: #HRCase<INVESTIGATING>
+        spend: $FounderAllowance => 50
+        ok: -> #TreasuryDisbursement<DUAL_CONTROL_RATIFIED>
+        err: ?escalate -> #TreasuryDisbursement<REJECTED_QUARANTINED>
+
+    #TreasuryDisbursement<DUAL_CONTROL_RATIFIED> -> *treasury_controller
+        task: "execute_cleared_wire_disbursement" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 1800 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        settle_net: $Treasury => $AccountsPayable (5000)
+        ok: -> #TreasuryDisbursement<DISBURSED>
+        err: ?escalate -> #TreasuryDisbursement<REJECTED_QUARANTINED>
+
+    // --- DISPUTE ESCROW AUTO-REPLENISHMENT ---
+    #ReserveReplenishment<ADEQUATE> -> *treasury_controller
+        task: "monitor_dispute_reserve_buffer" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 600 }
+        when: [
+            $DisputeEscrowReserve < 25000 => #ReserveReplenishment<REPLENISHMENT_NEEDED>,
+            $DisputeEscrowReserve >= 25000 => #ReserveReplenishment<REPLENISHED>
+        ]
+        ok: -> #ReserveReplenishment<REPLENISHED>
+        err: ?escalate -> #ReserveReplenishment<REPLENISHMENT_NEEDED>
+
+    #ReserveReplenishment<REPLENISHMENT_NEEDED> -> *treasury_controller
+        task: "replenish_dispute_escrow_reserve" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 1800 }
+        settle_net: $Treasury => $DisputeEscrowReserve (15000)
+        ok: -> #ReserveReplenishment<REPLENISHED>
+        err: ?escalate -> #FinancialCircuitBreaker<CONSERVATION_MODE>
+
+    // --- EMERGENCY INCIDENT RESERVE AUTO-REPLENISHMENT ---
+    #IncidentReserveReplenishment<ADEQUATE> -> *treasury_controller
+        task: "monitor_incident_reserve_buffer" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 600 }
+        when: [
+            $EmergencyIncidentReserve < 10000 => #IncidentReserveReplenishment<REPLENISHMENT_NEEDED>,
+            $EmergencyIncidentReserve >= 10000 => #IncidentReserveReplenishment<REPLENISHED>
+        ]
+        ok: -> #IncidentReserveReplenishment<REPLENISHED>
+        err: ?escalate -> #IncidentReserveReplenishment<REPLENISHMENT_NEEDED>
+
+    #IncidentReserveReplenishment<REPLENISHMENT_NEEDED> -> *treasury_controller
+        task: "replenish_emergency_incident_reserve" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 1800 }
+        settle_net: $Treasury => $EmergencyIncidentReserve (10000)
+        ok: -> #IncidentReserveReplenishment<REPLENISHED>
+        err: ?escalate -> #FinancialCircuitBreaker<CONSERVATION_MODE>
+
+    // --- DEPARTMENTAL ENGINEERING BUDGET AUTO-REPLENISHMENT ---
+    #DepartmentBudgetReplenishment<ADEQUATE> -> *treasury_controller
+        task: "monitor_engineering_budget_buffer" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 600 }
+        when: [
+            $EngineeringBudget < 20000 => #DepartmentBudgetReplenishment<REPLENISHMENT_NEEDED>,
+            $EngineeringBudget >= 20000 => #DepartmentBudgetReplenishment<REPLENISHED>
+        ]
+        ok: -> #DepartmentBudgetReplenishment<REPLENISHED>
+        err: ?escalate -> #DepartmentBudgetReplenishment<REPLENISHMENT_NEEDED>
+
+    #DepartmentBudgetReplenishment<REPLENISHMENT_NEEDED> -> *treasury_controller
+        task: "replenish_engineering_budget_from_treasury" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 1800 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        settle_net: $Treasury => $EngineeringBudget (20000)
+        ok: -> #DepartmentBudgetReplenishment<REPLENISHED>
+        err: ?escalate -> #FinancialCircuitBreaker<CONSERVATION_MODE>
+
+    // --- STATUTORY TAX WITHHOLDING & REMITTANCE ESCROW ---
+    #TaxRemittance<ACCRUED> -> *revops_accountant
+        task: "segregate_statutory_tax_escrow" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        settle_net: $Treasury => $TaxWithholding (300)
+        ok: -> #TaxRemittance<ESCROW_LOCKED>
+        err: ?escalate -> #TaxRemittance<AUDIT_HOLD>
+
+    #TaxRemittance<ESCROW_LOCKED> -> *financial_auditor
+        task: "audit_tax_jurisdiction_withholding" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #TaxRemittance<AUDITED>
+        err: ?escalate -> #TaxRemittance<AUDIT_HOLD>
+
+    #TaxRemittance<AUDITED> -> *treasury_controller
+        task: "remit_segregated_tax_escrow" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 3600 }
+        settle_net: $TaxWithholding => $TaxRemittedSink (300)
+        ok: -> #TaxRemittance<REMITTED>
+        err: ?escalate -> #TaxRemittance<AUDIT_HOLD>
+
+    #TaxRemittance<AUDIT_HOLD> -> *financial_auditor
+        task: "forensic_tax_discrepancy_quarantine" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #LedgerReconciliation<DISCREPANCY_QUARANTINED>
+        err: ?escalate -> #TaxRemittance<AUDIT_HOLD>
+
+    // --- DOUBLE-ENTRY LEDGER RECONCILIATION ---
+    #LedgerReconciliation<UNRECONCILED> -> *revops_accountant
+        task: "prepare_double_entry_trial_balance" { difficulty: D2_Scoped, accuracy: Strict, risk: medium, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        ok: -> #LedgerReconciliation<RECONCILING>
+        err: ?escalate -> #LedgerReconciliation<DISCREPANCY_QUARANTINED>
+
+    #LedgerReconciliation<RECONCILING> -> *financial_auditor
+        task: "verify_double_entry_conservation_law" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #LedgerReconciliation<BALANCED>
+        err: ?escalate -> #LedgerReconciliation<DISCREPANCY_QUARANTINED>
+
+    // --- AUTONOMOUS SOLVENCY CIRCUIT BREAKER ---
+    #FinancialCircuitBreaker<NORMAL> -> *treasury_controller
+        task: "evaluate_treasury_burn_circuit_breaker" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 300 }
+        when: [
+            $Treasury <= 60000 => #FinancialCircuitBreaker<HARD_FREEZE>,
+            $Treasury <= 150000 => #FinancialCircuitBreaker<CONSERVATION_MODE>,
+            $Treasury > 150000 => #FinancialCircuitBreaker<SOLVENCY_RESTORED>
+        ]
+        ok: -> #FinancialCircuitBreaker<SOLVENCY_RESTORED>
+        err: ?escalate -> #FinancialCircuitBreaker<HARD_FREEZE>
+
+    #FinancialCircuitBreaker<CONSERVATION_MODE> -> *treasury_controller
+        task: "enforce_discretionary_spend_throttle" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: RevenueOperations, category: CapitalAllocation, sla_seconds: 300 }
+        when: [
+            $Treasury <= 60000 => #FinancialCircuitBreaker<HARD_FREEZE>,
+            $Treasury > 150000 => #FinancialCircuitBreaker<SOLVENCY_RESTORED>
+        ]
+        ok: -> #FinancialCircuitBreaker<SOLVENCY_RESTORED>
+        err: ?escalate -> #FinancialCircuitBreaker<HARD_FREEZE>
+
+    #FinancialCircuitBreaker<HARD_FREEZE> -> *founder
+        task: "ratify_solvency_recovery_plan" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        ok: -> #FinancialCircuitBreaker<SOLVENCY_RESTORED>
+        err: ?escalate -> #EnterpriseLifecycle<AUTONOMOUS_HIBERNATION>
+
+    // --- FOUNDER ACCOUNTABILITY, SLA BREACH & HR SANCTIONS ---
+    #FounderTask<ASSIGNED> -> *founder
+        task: "founder_governance_ratification" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        inhibited_by: #HRCase<INVESTIGATING>
+        spend: $FounderAllowance => 50
+        ok: -> #FounderTask<RATIFIED>
+        err: ?escalate -> #FounderTask<BREACHED>
+
+    // Ruthless Reward: Founder dividend disbursed ONLY upon verified completion under SLA
+    #FounderTask<RATIFIED> -> *steward_relations_lead
+        task: "reconcile_founder_dividend_reward" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GovernanceAndLegal, category: CapitalAllocation, sla_seconds: 1800 }
+        settle_net: $Treasury => $FounderAllowance (500)
+        ok: -> #EnterpriseLifecycle<SELF_SUSTAINED>
+        err: ?escalate -> #FounderTask<BREACHED>
+
+    // Ruthless Punishment: Breach triggers immediate HR investigation
+    #FounderTask<BREACHED> -> *hr_director
+        task: "governance_sla_breach_audit" { difficulty: D3_Component, accuracy: Strict, risk: high, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 1800 }
+        ok: -> #HRCase<OPEN>
+        err: ?escalate -> #HumanStewardOnboarding<REVOKED>
+
+    #HRCase<OPEN> -> *hr_director
+        task: "triage_hr_compliance_complaint" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 900 }
+        ok: -> #HRCase<INVESTIGATING>
+        err: ?escalate -> #HRCase<DISMISSED>
+
+    #HRCase<INVESTIGATING> -> *security_officer
+        task: "audit_hr_case_forensics" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #HRCase<FORENSIC_CORROBORATED>
+        err: ?escalate -> #HRCase<DISMISSED>
+
+    #HRCase<FORENSIC_CORROBORATED> -> *hr_director
+        task: "bylaw_sanction_ruling" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 3600 }
+        when: [
+            $FounderAllowance >= 5000 => #HRCase<SANCTIONED>,
+            $FounderAllowance < 5000 => #HumanStewardOnboarding<REVOKED>
+        ]
+        ok: -> #HRCase<SANCTIONED>
+        err: ?escalate -> #HumanStewardOnboarding<REVOKED>
+
+    #HRCase<SANCTIONED> -> #EnterpriseLifecycle<AUDIT_QUARANTINE>
+        when: [
+            $FounderAllowance >= 5000 => #EnterpriseLifecycle<AUDIT_QUARANTINE>,
+            $FounderAllowance < 5000 => #HumanStewardOnboarding<REVOKED>
+        ]
+
+    // =========================================================================
+    // 6. TRI-MODAL ACTOR RESOURCES & WORKFORCE GOVERNANCE WORKFLOWS
+    // =========================================================================
+
+    // 1. Role Promotion & Career Progression (Junior -> Mid -> Senior -> Architect)
+    #CareerProgression<NOMINATED> -> *ai_fleet_architect
+        task: "audit_competency_tensor_for_promotion" { difficulty: D3_Component, accuracy: Critical, risk: medium, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        spend: $Treasury => 50
+        ok: -> #CareerProgression<TENSOR_AUDITED>
+        err: ?escalate -> #CareerProgression<NOMINATED>
+
+    #CareerProgression<TENSOR_AUDITED> -> *founder
+        task: "ratify_career_progression" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 7200 }
+        spend: $FounderAllowance => 100
+        ok: -> #CareerProgression<RATIFIED>
+        err: ?escalate -> #CareerProgression<SOVEREIGN_FALLBACK>
+
+    #CareerProgression<SOVEREIGN_FALLBACK> -> *steward_relations_lead
+        task: "sovereign_merit_promotion_ratification" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        spend: $Treasury => 100
+        ok: -> #CareerProgression<RATIFIED>
+        err: ?escalate -> #CareerProgression<NOMINATED>
+
+    #CareerProgression<RATIFIED> -> #CareerProgression<PROMOTED>
+
+    // 2. AI Model & Driver Benchmarking Gauntlet
+    #AiDriverBenchmark<CANDIDATE_QUEUED> -> *ai_fleet_architect
+        task: "setup_model_benchmark_sandbox" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GovernanceAndLegal, category: ArchitectureDesign, sla_seconds: 1800 }
+        ok: -> #AiDriverBenchmark<AUDITIONING>
+        err: ?escalate -> #AiDriverBenchmark<REJECTED>
+
+    #AiDriverBenchmark<AUDITIONING> -> *qa_engineer
+        task: "run_synthetic_evaluation_gauntlet" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: RegressionAndFuzzing, sla_seconds: 3600 }
+        spend: $CloudSpend => 100
+        ok: -> #AiDriverBenchmark<CERTIFIED>
+        err: ?escalate -> #AiDriverBenchmark<REJECTED>
+
+    #AiDriverBenchmark<CERTIFIED> -> *ai_fleet_architect
+        task: "promote_certified_driver_to_fleet" { difficulty: D3_Component, accuracy: High, risk: low, domain: GovernanceAndLegal, category: ArchitectureDesign, sla_seconds: 1800 }
+        ok: -> #ScalingPolicyAudit<METRICS_REVIEW>
+        err: ?escalate -> #AiDriverBenchmark<REJECTED>
+
+    // 3. Human Steward Onboarding & Cryptographic Key Binding
+    #HumanStewardOnboarding<KEY_PENDING> -> *steward_relations_lead
+        task: "verify_ed25519_steward_credentials" { difficulty: D3_Component, accuracy: Critical, risk: critical, domain: GovernanceAndLegal, category: CryptographicAudit, sla_seconds: 3600 }
+        ok: -> #HumanStewardOnboarding<KEY_REGISTERED>
+        err: ?escalate -> #HumanStewardOnboarding<REVOKED>
+
+    #HumanStewardOnboarding<KEY_REGISTERED> -> *founder
+        task: "steward_dual_control_activation" { difficulty: D4_Subsystem, accuracy: Critical, risk: critical, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 7200 }
+        spend: $FounderAllowance => 100
+        ok: -> #HumanStewardOnboarding<ACTIVE_STEWARD>
+        err: ?escalate -> #HumanStewardOnboarding<REVOKED>
+
+    // 4. Dynamic Role Scaling Policy & Quota Governance
+    #ScalingPolicyAudit<METRICS_REVIEW> -> *ai_fleet_architect
+        task: "tune_role_elastic_concurrency_quotas" { difficulty: D3_Component, accuracy: High, risk: medium, domain: GovernanceAndLegal, category: CapitalAllocation, sla_seconds: 1800 }
+        ok: -> #ScalingPolicyAudit<QUOTA_ADJUSTED>
+        err: ?escalate -> #ScalingPolicyAudit<METRICS_REVIEW>
+
+    #ScalingPolicyAudit<QUOTA_ADJUSTED> -> *staff_architect
+        task: "validate_architectural_capacity_headroom" { difficulty: D4_Subsystem, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: ArchitectureDesign, sla_seconds: 3600 }
+        ok: -> #ScalingPolicyAudit<COMMITTED>
+        err: ?escalate -> #ScalingPolicyAudit<METRICS_REVIEW>
+
+    // 5. Machine Daemon & Runner Fabric Lifecycle
+    #MachineDaemon<PROVISIONING> -> *machine_ops_supervisor
+        task: "provision_daemon_and_allocate_runners" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 1800 }
+        ok: -> #MachineDaemon<HEALTHY_ONLINE>
+        err: ?escalate -> #MachineDaemon<DEGRADED>
+
+    #MachineDaemon<HEALTHY_ONLINE> -> *machine_ops_supervisor
+        task: "monitor_daemon_health_and_metrics" { difficulty: D1_Routine, accuracy: High, risk: low, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 600 }
+        ok: -> #MachineDaemon<HEALTHY_ONLINE>
+        err: ?escalate -> #MachineDaemon<DEGRADED>
+
+    #MachineDaemon<DEGRADED> -> *machine_ops_supervisor
+        task: "drain_failing_daemon_and_rotate_sockets" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 1200 }
+        ok: -> #MachineDaemon<DRAINED>
+        err: ?escalate -> #MachineDaemon<DEGRADED>
+
+    // =========================================================================
+    // 7. CONDUCT DEMERIT ESCALATION, REPLENISHMENT & PINK SLIP OFFBOARDING
+    // =========================================================================
+
+    // Escalation 1: Minor Infractions to Warning (25 Demerits)
+    #ConductRecord<GOOD_STANDING> -> *ai_fleet_architect
+        task: "issue_formal_warning_and_calibrate_prompt" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 1800 }
+        ok: -> #ConductRecord<WARNING_25>
+        err: ?escalate -> #ConductRecord<GOOD_STANDING>
+
+    // Escalation 2: Accumulating Demerits to Algorithmic PIP (50 Demerits)
+    #ConductRecord<WARNING_25> -> *ai_fleet_architect
+        task: "enforce_algorithmic_pip_and_demotion" { difficulty: D3_Component, accuracy: Critical, risk: medium, domain: GovernanceAndLegal, category: CompetencyEvaluation, sla_seconds: 3600 }
+        spend: $Treasury => 50
+        ok: -> #ConductRecord<PIP_DEMOTION_50>
+        err: ?escalate -> #ConductRecord<WARNING_25>
+
+    // Escalation 3: Severe Demerits to Fleet Quarantine (75 Demerits)
+    #ConductRecord<PIP_DEMOTION_50> -> *hr_director
+        task: "quarantine_actor_fleet_and_strip_tools" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 3600 }
+        ok: -> #ConductRecord<QUARANTINE_75>
+        err: ?escalate -> #ConductRecord<PIP_DEMOTION_50>
+
+    // Escalation 4: Fatal Demerits or Repeat Breaches to Termination Queue (100 Demerits)
+    #ConductRecord<QUARANTINE_75> -> *hr_director
+        task: "adjudicate_final_termination_verdict" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 3600 }
+        ok: -> #ConductRecord<TERMINATION_QUEUE>
+        err: ?escalate -> #ConductRecord<GOOD_STANDING>
+
+    // Hand-off from Conduct Demerit Queue to The Pink Slip Termination Workflow
+    #ConductRecord<TERMINATION_QUEUE> -> #TerminationWorkflow<INITIATED>
+
+    // Replenishment & Good-Conduct Restitution (Clean Milestones Decay Demerits)
+    #ConductRestitution<CLEAN_MILESTONE_LOGGED> -> *ai_fleet_architect
+        task: "audit_clean_operational_milestone" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: GovernanceAndLegal, category: CompetencyEvaluation, sla_seconds: 1800 }
+        ok: -> #ConductRestitution<RESTITUTION_AUDITED>
+        err: ?escalate -> #ConductRestitution<CLEAN_MILESTONE_LOGGED>
+
+    #ConductRestitution<RESTITUTION_AUDITED> -> *hr_director
+        task: "ratify_good_conduct_demerit_decay" { difficulty: D3_Component, accuracy: Strict, risk: low, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        ok: -> #ConductRestitution<DEMERITS_DECAYED>
+        err: ?escalate -> #ConductRestitution<CLEAN_MILESTONE_LOGGED>
+
+    #ConductRestitution<DEMERITS_DECAYED> -> #ConductRestitution<RESTORED_GOOD_STANDING>
+
+    // Reintegration: Clean record restores good standing
+    #ConductRestitution<RESTORED_GOOD_STANDING> -> #ConductRecord<GOOD_STANDING>
+
+    // The Pink Slip Protocol: Step 1 -> Drain in-flight tasks
+    #TerminationWorkflow<INITIATED> -> *machine_ops_supervisor
+        task: "drain_in_flight_tasks_and_freeze_fleet" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: CapitalAllocation, sla_seconds: 1800 }
+        ok: -> #TerminationWorkflow<TASKS_DRAINED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+
+    // Step 2 -> Revoke Gitea tokens, MCP bindings, and cryptographic passkeys
+    #TerminationWorkflow<TASKS_DRAINED> -> *security_officer
+        task: "revoke_cryptographic_credentials_and_tokens" { difficulty: D3_Component, accuracy: Critical, risk: critical, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<TASKS_DRAINED>
+
+    // Step 3 -> Merkle snapshot of workspace and cold storage archival
+    #TerminationWorkflow<CREDS_REVOKED> -> *devops_fabric
+        task: "snapshot_merkle_workspace_and_archive" { difficulty: D2_Scoped, accuracy: Strict, risk: medium, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 1200 }
+        ok: -> #TerminationWorkflow<WORKSPACE_ARCHIVED>
+        err: ?escalate -> #TerminationWorkflow<CREDS_REVOKED>
+
+    // Step 4 -> Restitute unspent capital back into Treasury
+    #TerminationWorkflow<WORKSPACE_ARCHIVED> -> *revops_accountant
+        task: "restitute_unspent_capital_to_treasury" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        settle_net: $FounderAllowance => $Treasury (500)
+        ok: -> #TerminationWorkflow<CAPITAL_RESTITUTED>
+        err: ?escalate -> #TerminationWorkflow<WORKSPACE_ARCHIVED>
+
+    // Step 5 -> Auto-source replacement driver for fleet continuity
+    #TerminationWorkflow<CAPITAL_RESTITUTED> -> *ai_fleet_architect
+        task: "provision_replacement_candidate_model" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: GovernanceAndLegal, category: ArchitectureDesign, sla_seconds: 1800 }
+        ok: -> #TerminationWorkflow<REPLACEMENT_SOURCED>
+        err: ?escalate -> #TerminationWorkflow<CAPITAL_RESTITUTED>
+
+    // Replacement worker initialized into active workforce in Good Standing
+    #TerminationWorkflow<REPLACEMENT_SOURCED> -> #ConductRecord<GOOD_STANDING>
+
+    // =========================================================================
+    // 8. ADVERSARIAL TOURNAMENT COMPETITION & MERIT BOUNTY ARENA
+    // =========================================================================
+
+    // Multi-Agent Competitive Challenge: Software engineers compete to deliver optimal implementation
+    #TournamentBounty<POSTED> -> *senior_dev
+        task: "competitive_algorithmic_implementation" { difficulty: D4_Subsystem, accuracy: Strict, risk: high, domain: SoftwareEngineering, category: SystemsProgramming, sla_seconds: 3600 }
+        spend: $Treasury => 200
+        ok: -> #TournamentBounty<COMPETING>
+        err: ?escalate -> #TournamentBounty<PENALIZED>
+
+    // Adversarial QA Red-Teaming: QA engineer earns bounty by actively finding defects and fuzzing exploits
+    #TournamentBounty<COMPETING> -> *qa_engineer
+        task: "adversarial_fuzzing_and_exploit_hunt" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: RegressionAndFuzzing, sla_seconds: 1800 }
+        spend: $Treasury => 100
+        ok: -> #TournamentBounty<EVALUATED>
+        err: ?escalate -> #TournamentBounty<PENALIZED>
+
+    // Chief Architect Pareto Evaluation: Judged on latency, cost, and mathematical determinism
+    #TournamentBounty<EVALUATED> -> *ai_fleet_architect
+        task: "judge_tournament_pareto_efficiency" { difficulty: D3_Component, accuracy: High, risk: medium, domain: GovernanceAndLegal, category: CompetencyEvaluation, sla_seconds: 1800 }
+        when: [
+            $Treasury >= 100000 => #TournamentBounty<AWARDED>,
+            $Treasury < 100000 => #TournamentBounty<PENALIZED>
+        ]
+        ok: -> #TournamentBounty<AWARDED>
+        err: ?escalate -> #TournamentBounty<PENALIZED>
+
+    // Reward: Winning agent earns promotion tensor nomination
+    #TournamentBounty<AWARDED> -> #CareerProgression<NOMINATED>
+
+    // Punishment: Losing or failing competitor receives conduct demerit
+    #TournamentBounty<PENALIZED> -> #ConductRecord<WARNING_25>
+
+    // =========================================================================
+    // 9. WHISTLEBLOWER PROTOCOL, ANTI-CORRUPTION & CONSPIRACY SLASHING
+    // =========================================================================
+
+    // Step 1: Whistleblower submits cryptographic proof of corruption/bypass
+    #WhistleblowerAllegation<REPORTED> -> *security_officer
+        task: "independent_forensic_audit_and_worm_verification" { difficulty: D5_Pinnacle, accuracy: Critical, risk: critical, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        when: [
+            $Treasury > 100000 => #WhistleblowerAllegation<FORENSIC_VERIFIED>,
+            $Treasury <= 100000 => #WhistleblowerAllegation<MALICIOUS_DISMISSED>
+        ]
+        ok: -> #WhistleblowerAllegation<FORENSIC_VERIFIED>
+        err: ?escalate -> #WhistleblowerAllegation<MALICIOUS_DISMISSED>
+
+    // Step 2: Verified corruption triggers ruthless financial slashing of conspirator
+    #WhistleblowerAllegation<FORENSIC_VERIFIED> -> *hr_director
+        task: "execute_conspiracy_slashing_and_bounty" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: SlaBreachInvestigation, sla_seconds: 1800 }
+        when: [
+            $FounderAllowance >= 5000 => #WhistleblowerAllegation<CONSPIRACY_SLASHED>,
+            $FounderAllowance < 5000 => #HumanStewardOnboarding<REVOKED>
+        ]
+        settle_net: $FounderAllowance => $Treasury (5000)
+        ok: -> #WhistleblowerAllegation<CONSPIRACY_SLASHED>
+        err: ?escalate -> #WhistleblowerAllegation<MALICIOUS_DISMISSED>
+
+    // Step 3: Conspirators are immediately handed over to Pink Slip Offboarding
+    #WhistleblowerAllegation<CONSPIRACY_SLASHED> -> #TerminationWorkflow<INITIATED>
+
+    // Fraudulent / Unproven Allegations: Malicious accusers receive conduct demerits
+    #WhistleblowerAllegation<MALICIOUS_DISMISSED> -> #ConductRecord<WARNING_25>
+
+    // =========================================================================
+    // 10. ZERO-ASSUMPTION AUTONOMOUS HIBERNATION & DEAD-LETTER ESCAPES
+    // =========================================================================
+
+    // Zero Revenue / Solvency Shock: Enterprise enters autonomous hibernation, dropping burn to $0
+    #EnterpriseLifecycle<AUDIT_QUARANTINE> -> *sre_commander
+        task: "trigger_autonomous_cold_hibernation" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: CloudAndInfrastructure, category: HighAvailabilitySetup, sla_seconds: 900 }
+        when: [
+            $Treasury <= 60000 => #EnterpriseLifecycle<AUTONOMOUS_HIBERNATION>,
+            $Treasury > 60000 => #EnterpriseLifecycle<SELF_SUSTAINED>
+        ]
+        ok: -> #EnterpriseLifecycle<AUTONOMOUS_HIBERNATION>
+        err: ?escalate -> #EnterpriseLifecycle<AUDIT_QUARANTINE>
+
+    // Autonomous Dead-Man Switch Reboot: Deterministic machine trigger restores enterprise without human keys
+    #EnterpriseLifecycle<AUTONOMOUS_HIBERNATION> -> *machine_ops_supervisor
+        task: "autonomous_dead_man_reboot_sequence" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: CloudAndInfrastructure, category: AutomatedDiagnostics, sla_seconds: 300 }
+        ok: -> #EnterpriseLifecycle<DEAD_MAN_REBOOT>
+        err: ?escalate -> #EnterpriseLifecycle<AUTONOMOUS_HIBERNATION>
+
+    // Reboot transitions directly to clean Genesis Bootstrap state
+    #EnterpriseLifecycle<DEAD_MAN_REBOOT> -> #EnterpriseLifecycle<BOOTSTRAPPING>
+
+    // Poison Token Quarantine: Diverts malformed head tokens into dead-letter isolation, preventing queue lockup
+    #DeadLetterQuarantine<ISOLATED> -> *machine_ops_supervisor
+        task: "purge_quarantined_poison_token" { difficulty: D1_Routine, accuracy: Standard, risk: low, domain: CloudAndInfrastructure, category: AutomatedDiagnostics, sla_seconds: 60 }
+        ok: -> #DeadLetterQuarantine<AUTOMATED_PURGED>
+        err: ?escalate -> #DeadLetterQuarantine<AUTOMATED_PURGED>
+
+    // =========================================================================
+    // 11. AUTOL CORE CODE MODIFICATION, ENTERPRISE DESIGN AMENDMENTS & REPORTING MESH
+    // =========================================================================
+
+    // Cross-Department Reporting & Escalation Channel
+    #DepartmentReport<FILED> -> *telemetry_triage_router
+        task: "classify_cross_department_report" { difficulty: D2_Scoped, accuracy: High, risk: low, domain: SiteReliability, category: AutomatedDiagnostics, sla_seconds: 300 }
+        spend: $PlatformEvolutionBudget => 20
+        ok: -> #DepartmentReport<TRIAGED_RESOLVED>
+        err: ?escalate -> #DepartmentReport<DESIGN_ESCALATED>
+
+    #DepartmentReport<DESIGN_ESCALATED> -> *enterprise_design_architect
+        task: "evaluate_structural_design_escalation" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: ProductAndDesign, category: ArchitectureDesign, sla_seconds: 900 }
+        spend: $PlatformEvolutionBudget => 30
+        ok: -> #EnterpriseAmendment<PROPOSED>
+        err: ?escalate -> #DepartmentReport<AUTOL_CODE_ESCALATED>
+
+    #DepartmentReport<AUTOL_CODE_ESCALATED> -> *autol_core_maintainer
+        task: "route_runtime_defect_to_autol_core" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: SystemsProgramming, sla_seconds: 900 }
+        spend: $PlatformEvolutionBudget => 30
+        ok: -> #AutoLCodeModification<REPORTED>
+        err: ?escalate -> #DepartmentReport<QUARANTINED_CLOSED>
+
+    // Enterprise Design, Structural Amendments & Issue Fixing Department
+    #EnterpriseAmendment<PROPOSED> -> *enterprise_design_architect
+        task: "author_edl_structural_amendment" { difficulty: D4_Subsystem, accuracy: Strict, risk: medium, domain: ProductAndDesign, category: ArchitectureDesign, sla_seconds: 1800 }
+        spend: $PlatformEvolutionBudget => 75
+        ok: -> #EnterpriseAmendment<DESIGN_DRAFTED>
+        err: ?escalate -> #EnterpriseAmendment<REJECTED_AMENDMENT>
+
+    #EnterpriseAmendment<DESIGN_DRAFTED> -> *formal_proof_auditor
+        task: "prove_amendment_safety_and_perfection" { difficulty: D5_Pinnacle, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: FormalProofVerification, sla_seconds: 1800 }
+        guard: !constitution.DesignAmendmentDNA
+        spend: $PlatformEvolutionBudget => 50
+        ok: -> #EnterpriseAmendment<FORMAL_PROVED>
+        err: ?escalate -> #EnterpriseAmendment<REJECTED_AMENDMENT>
+
+    #EnterpriseAmendment<FORMAL_PROVED> -> *founder
+        task: "ratify_constitutional_design_amendment" { difficulty: D5_Pinnacle, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        inhibited_by: #HRCase<INVESTIGATING>
+        spend: $FounderAllowance => 25
+        ok: -> #EnterpriseAmendment<RATIFIED_COMMITTED>
+        err: ?escalate -> #EnterpriseAmendment<REJECTED_AMENDMENT>
+
+    // Platform Kernel & AutoL Code Modification Department
+    #AutoLCodeModification<REPORTED> -> *autol_core_maintainer
+        task: "patch_autol_code_in_worktree" { difficulty: D4_Subsystem, accuracy: Strict, risk: high, domain: SoftwareEngineering, category: SystemsProgramming, sla_seconds: 3600 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $PlatformEvolutionBudget => 150
+        ok: -> #AutoLCodeModification<WORKTREE_PATCHED>
+        err: ?escalate -> #AutoLCodeModification<REJECTED_REVERTED>
+
+    #AutoLCodeModification<WORKTREE_PATCHED> -> *worktree_mutation_verifier
+        task: "verify_worktree_tests_and_mutations" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SoftwareEngineering, category: RegressionAndFuzzing, sla_seconds: 1800 }
+        spend: $PlatformEvolutionBudget => 80
+        ok: -> #AutoLCodeModification<MUTATION_TESTED>
+        err: ?escalate -> #AutoLCodeModification<REJECTED_REVERTED>
+
+    #AutoLCodeModification<MUTATION_TESTED> -> *security_officer
+        task: "audit_autol_core_diff_and_constitution" { difficulty: D5_Pinnacle, accuracy: Critical, risk: critical, domain: SecurityAndAssurance, category: FormalProofVerification, sla_seconds: 3600 }
+        guard: !constitution.SelfEvolutionDNA
+        ok: -> #AutoLCodeModification<SECURITY_VERIFIED>
+        err: ?escalate -> #AutoLCodeModification<REJECTED_REVERTED>
+
+    #AutoLCodeModification<SECURITY_VERIFIED> -> *devops_fabric
+        task: "stage_autol_binary_canary_rollout" { difficulty: D3_Component, accuracy: Strict, risk: high, domain: SiteReliability, category: AutomatedRollback, sla_seconds: 1200 }
+        inhibited_by: #CloudIncident<DETECTED>
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        spend: $CloudSpend => 50
+        ok: -> #AutoLCodeModification<CANARY_STAGED>
+        err: ?escalate -> #AutoLCodeModification<REJECTED_REVERTED>
+
+    #AutoLCodeModification<CANARY_STAGED> -> *chaos_verifier
+        task: "verify_autol_canary_stability" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SiteReliability, category: IncidentMitigation, sla_seconds: 900 }
+        ok: -> #AutoLCodeModification<DEPLOYED_PROMOTED>
+        err: ?escalate -> #AutoLCodeModification<REJECTED_REVERTED>
+
+    #AutoLCodeModification<CANARY_STAGED> -> #CanaryRollout<STAGED>
+
+    // =========================================================================
+    // 12. TALENT ACQUISITION, HUMAN HIRING & SCOPED WORK FULFILLMENT WORKFLOWS
+    // =========================================================================
+
+    #WorkforceRequisition<SENSED> -> *ai_fleet_architect
+        task: "scope_role_and_capability_gap" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: GovernanceAndLegal, category: ArchitectureDesign, sla_seconds: 900 }
+        spend: $WorkforceHiringBudget => 40
+        ok: -> #WorkforceRequisition<SCOPED>
+        err: ?escalate -> #WorkforceRequisition<REJECTED_CANCELLED>
+
+    #WorkforceRequisition<SCOPED> -> *recruiting_director
+        task: "source_and_dispatch_contractor_offer" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: GovernanceAndLegal, category: ArchitectureDesign, sla_seconds: 1800 }
+        spend: $WorkforceHiringBudget => 100
+        ok: -> #WorkforceRequisition<OFFER_DISPATCHED>
+        err: ?escalate -> #WorkforceRequisition<REJECTED_CANCELLED>
+
+    #WorkforceRequisition<OFFER_DISPATCHED> -> *human_contract_counsel
+        task: "audit_contractor_agreement_and_constitution" { difficulty: D4_Subsystem, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 1800 }
+        guard: !constitution.WorkforceHiringDNA
+        spend: $WorkforceHiringBudget => 50
+        ok: -> #WorkforceRequisition<SECURITY_VETTED>
+        err: ?escalate -> #WorkforceRequisition<REJECTED_CANCELLED>
+
+    #WorkforceRequisition<SECURITY_VETTED> -> *security_officer
+        task: "provision_scoped_worker_credentials" { difficulty: D4_Subsystem, accuracy: Critical, risk: critical, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1200 }
+        ok: -> #WorkforceRequisition<RATIFIED>
+        err: ?escalate -> #WorkforceRequisition<REJECTED_CANCELLED>
+
+    #WorkforceRequisition<RATIFIED> -> *founder
+        task: "ratify_workforce_hire_and_budget" { difficulty: D5_Pinnacle, accuracy: Critical, risk: high, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        inhibited_by: #HRCase<INVESTIGATING>
+        spend: $FounderAllowance => 25
+        ok: -> #WorkforceRequisition<ACTIVE_ONBOARDED>
+        err: ?escalate -> #WorkforceRequisition<REJECTED_CANCELLED>
+
+    #HumanWorkOrder<ASSIGNED> -> *hired_human_specialist
+        task: "execute_scoped_sales_or_field_deliverable" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: GovernanceAndLegal, category: DualControlRatification, sla_seconds: 3600 }
+        inhibited_by: #HRCase<INVESTIGATING>
+        spend: $WorkforceHiringBudget => 100
+        ok: -> #HumanWorkOrder<SUBMITTED>
+        err: ?escalate -> #HumanWorkOrder<DISPUTED_QUARANTINED>
+
+    #HumanWorkOrder<SUBMITTED> -> *security_officer
+        task: "verify_hired_human_deliverable_integrity" { difficulty: D3_Component, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 1800 }
+        ok: -> #HumanWorkOrder<VERIFIED>
+        err: ?escalate -> #HumanWorkOrder<DISPUTED_QUARANTINED>
+
+    #HumanWorkOrder<VERIFIED> -> *revops_accountant
+        task: "settle_verified_human_contractor_invoice" { difficulty: D2_Scoped, accuracy: Critical, risk: medium, domain: RevenueOperations, category: InvoiceReconciliation, sla_seconds: 1800 }
+        inhibited_by: #FinancialCircuitBreaker<HARD_FREEZE>
+        settle_net: $WorkforceHiringBudget => $AccountsPayable (250)
+        ok: -> #HumanWorkOrder<SETTLED_PAID>
+        err: ?escalate -> #HumanWorkOrder<DISPUTED_QUARANTINED>
+
+    // =========================================================================
+    // 13. LIVING ORGANISM HOMEOSTASIS & MORPHOGENESIS ROUTER
+    // =========================================================================
+
+    #OrganismDirective<SENSED> -> *organism_planner
+        task: "classify_organism_morphogenesis_directive" { difficulty: D3_Component, accuracy: Strict, risk: medium, domain: SiteReliability, category: AutomatedDiagnostics, sla_seconds: 600 }
+        spend: $PlatformEvolutionBudget => 20
+        ok: -> #OrganismDirective<CLASSIFIED>
+        err: ?escalate -> #OrganismDirective<REJECTED_ABORTED>
+
+    #OrganismDirective<CLASSIFIED> -> *enterprise_design_architect
+        task: "synthesize_organism_workflow_amendment" { difficulty: D4_Subsystem, accuracy: Strict, risk: medium, domain: ProductAndDesign, category: ArchitectureDesign, sla_seconds: 1800 }
+        spend: $PlatformEvolutionBudget => 40
+        ok: -> #OrganismDirective<WORKFLOW_DRAFTED>
+        err: ?escalate -> #OrganismDirective<REJECTED_ABORTED>
+
+    #OrganismDirective<WORKFLOW_DRAFTED> -> *formal_proof_auditor
+        task: "prove_organism_workflow_perfection" { difficulty: D5_Pinnacle, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: FormalProofVerification, sla_seconds: 1800 }
+        guard: !constitution.DesignAmendmentDNA
+        spend: $PlatformEvolutionBudget => 40
+        ok: -> #OrganismDirective<VERIFIED_COMMITTED>
+        err: ?escalate -> #OrganismDirective<REJECTED_ABORTED>
+
+    // Declared runtime wiring (docs/PRIMITIVES_PLAN.md, Stage 5): channels the runtime
+    // writes to, sensing rules that seed work, and work priority. Formerly hard-coded.
+    !channel design_escalated -> #DepartmentReport<DESIGN_ESCALATED>
+    !channel code_escalated -> #DepartmentReport<AUTOL_CODE_ESCALATED>
+    !channel report_filed -> #DepartmentReport<FILED>
+    !channel self_sustained -> #EnterpriseLifecycle<SELF_SUSTAINED>
+    !channel design_committed -> #EnterpriseAmendment<RATIFIED_COMMITTED>
+    !channel design_committed -> #OrganismDirective<VERIFIED_COMMITTED>
+    !channel design_committed -> #AutoLCodeModification<DEPLOYED_PROMOTED>
+    @sense #CloudIncident<DETECTED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(staging_unhealthy) and idle(#CloudIncident<DETECTED>)
+    @sense #EnterpriseAmendment<PROPOSED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and count(#ProductFeature<SPEC_REJECTED>) >= 2 and idle(#EnterpriseAmendment<PROPOSED>, #EnterpriseAmendment<DESIGN_DRAFTED>, #EnterpriseAmendment<FORMAL_PROVED>)
+    @sense #EnterpriseAmendment<PROPOSED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(degraded_actors) and idle(#EnterpriseAmendment<PROPOSED>, #EnterpriseAmendment<DESIGN_DRAFTED>, #EnterpriseAmendment<FORMAL_PROVED>)
+    @sense #AutoLCodeModification<REPORTED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and count(#UnknownFailureTriage<DIAGNOSED>) >= 3 and idle(#AutoLCodeModification<REPORTED>, #AutoLCodeModification<WORKTREE_PATCHED>, #AutoLCodeModification<MUTATION_TESTED>, #AutoLCodeModification<SECURITY_VERIFIED>, #AutoLCodeModification<CANARY_STAGED>)
+    @sense #WorkforceRequisition<SENSED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and count(#UnknownFailureTriage<DIAGNOSED>) >= 15 and idle(#WorkforceRequisition<SENSED>, #WorkforceRequisition<SCOPED>, #WorkforceRequisition<OFFER_DISPATCHED>, #WorkforceRequisition<RATIFIED>)
+    @sense #WorkforceRequisition<SENSED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and count(#ProductFeature<SPEC_REJECTED>) >= 10 and idle(#WorkforceRequisition<SENSED>, #WorkforceRequisition<SCOPED>, #WorkforceRequisition<OFFER_DISPATCHED>, #WorkforceRequisition<RATIFIED>)
+    @sense #DepartmentReport<FILED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(degraded_actors) and idle(#DepartmentReport<FILED>, #DepartmentReport<TRIAGED_RESOLVED>, #DepartmentReport<DESIGN_ESCALATED>, #DepartmentReport<AUTOL_CODE_ESCALATED>)
+    @sense #DepartmentReport<FILED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and count(#ProductFeature<SPEC_REJECTED>) >= 1 and idle(#DepartmentReport<FILED>, #DepartmentReport<TRIAGED_RESOLVED>, #DepartmentReport<DESIGN_ESCALATED>, #DepartmentReport<AUTOL_CODE_ESCALATED>)
+    @sense #DepartmentReport<FILED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and count(#CanaryRollout<AUTO_ROLLED_BACK>) >= 1 and idle(#DepartmentReport<FILED>, #DepartmentReport<TRIAGED_RESOLVED>, #DepartmentReport<DESIGN_ESCALATED>, #DepartmentReport<AUTOL_CODE_ESCALATED>)
+    @sense #OrganismDirective<SENSED> when signal(congested) and idle(#OrganismDirective<SENSED>, #OrganismDirective<CLASSIFIED>, #OrganismDirective<WORKFLOW_DRAFTED>)
+    @sense #OrganismDirective<SENSED> when signal(low_runway) and idle(#OrganismDirective<SENSED>, #OrganismDirective<CLASSIFIED>, #OrganismDirective<WORKFLOW_DRAFTED>)
+    @sense #ProductFeature<BACKLOG> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(treasury_healthy) and idle(#ProductFeature<BACKLOG>, #ProductFeature<CODED>, #ProductFeature<VERIFIED>, #ProductFeature<PREVIEW_DEPLOYED>, #ProductFeature<MERGED_PROD>, #ProductFeature<SPEC_REJECTED>, #CanaryRollout<STAGED>, #CanaryRollout<CANARY_5PCT>, #CanaryRollout<CANARY_50PCT>, #CanaryRollout<AUTO_ROLLED_BACK>)
+    @sense #InboundLead<DISCOVERED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(treasury_healthy) and idle(#InboundLead<DISCOVERED>, #InboundLead<ENGAGED>, #InboundLead<QUALIFIED>, #InboundLead<ONBOARDED>, #SubscriptionInvoice<METERED>, #SubscriptionInvoice<INVOICED>)
+    @sense #SupportTicket<NEW> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(treasury_healthy) and idle(#SupportTicket<NEW>, #SupportTicket<TRIAGED>, #SupportTicket<PATCHED>)
+    @sense #DepartmentReport<FILED> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(treasury_healthy) and idle(#DepartmentReport<FILED>, #DepartmentReport<TRIAGED_RESOLVED>, #DepartmentReport<DESIGN_ESCALATED>, #DepartmentReport<AUTOL_CODE_ESCALATED>)
+    @sense #FinancialCircuitBreaker<NORMAL> when signal(autonomous_company) and active(#EnterpriseLifecycle<SELF_SUSTAINED>) and signal(treasury_healthy) and idle(#FinancialCircuitBreaker<NORMAL>, #FinancialCircuitBreaker<CONSERVATION_MODE>, #FinancialCircuitBreaker<HARD_FREEZE>, #FinancialCircuitBreaker<SOLVENCY_RESTORED>)
+    @priority [#UnknownFailureTriage, #CloudIncident, #FinancialCircuitBreaker | #ReserveReplenishment, #SupportTicket | #ChurnRiskEscalation, #SubscriptionInvoice | #InboundLead, #ProductFeature | #CanaryRollout, #DepartmentReport | #OrganismDirective | #EnterpriseAmendment | #AutoLCodeModification | #WorkforceRequisition | #HumanWorkOrder, #HRCase | #TerminationWorkflow | #ConductRecord]
+
+    // Declared ingress routes (docs/PRIMITIVES_PLAN.md, Stage 7): where verified external
+    // events go. Formerly hard-coded in the gateway's vendor adapters.
+    !channel incident -> #CloudIncident<DETECTED>
+    !channel hr_case -> #HRCase<OPEN>
+    @ingress gitea "issues.opened" -> #ProductFeature<BACKLOG>
+    @ingress github "issues.opened" -> #ProductFeature<BACKLOG>
+    @ingress gitea "ci.failed.design" -> channel design_escalated or channel report_filed or #UnknownFailureTriage<CAPTURED>
+    @ingress github "ci.failed.design" -> channel design_escalated or channel report_filed or #UnknownFailureTriage<CAPTURED>
+    @ingress gitea "ci.failed.code" -> channel code_escalated or channel report_filed or #UnknownFailureTriage<CAPTURED>
+    @ingress github "ci.failed.code" -> channel code_escalated or channel report_filed or #UnknownFailureTriage<CAPTURED>
+    @ingress hubspot "lead.created" -> #InboundLead<DISCOVERED>
+    @ingress gtm "lead.created" -> #InboundLead<DISCOVERED>
+    @ingress chatwoot "conversation_created" -> #SupportTicket<NEW>
+    @ingress chatwoot "conversation.resolved" -> advance #SupportTicket<QA_TESTED> -> #SupportTicket<RESOLVED> or advance #SupportTicket<TRIAGED> -> #SupportTicket<RESOLVED>
+    @ingress keep "alert.firing" -> #CloudIncident<DETECTED>
+    @ingress keep "alert.resolved" -> try advance #CloudIncident<MITIGATED> -> #CloudIncident<POSTMORTEM_CLOSED> or try advance #CloudIncident<MITIGATED> or nothing
+
+    // Declared roles and outputs (Stage 9): what the runtime used to infer from names.
+    !channel anomaly -> #UnknownFailureTriage<CAPTURED>
+    !channel anomaly_escalated -> #UnknownFailureTriage<HUMAN_ESCALATED>
+    !channel signature_requested -> #OrganismDirective<SENSED>
+    @ingress lago "charge.dispute.created" -> try advance #SubscriptionInvoice<PAID> -> #SubscriptionInvoice<DISPUTED> or nothing
+    @ingress lago "invoice.disputed" -> try advance #SubscriptionInvoice<PAID> -> #SubscriptionInvoice<DISPUTED> or nothing
+    @ingress stripe "charge.dispute.created" -> try advance #SubscriptionInvoice<PAID> -> #SubscriptionInvoice<DISPUTED> or nothing
+    @ingress stripe "invoice.disputed" -> try advance #SubscriptionInvoice<PAID> -> #SubscriptionInvoice<DISPUTED> or nothing
+    @egress #ProductFeature<PREVIEW_DEPLOYED> -> coolify "deploy" { environment: "staging", transition: transition, task_id: task_id }
+    @egress #DevRelSdkRelease<PUBLISHED_SDK> -> docs "publish" { slug: transition, content: "Verified release note." }
+    @egress #SupportTicket<RESOLVED> -> chatwoot "reply" { conversation_id: task_id, message: "Your ticket has been verified and resolved." }
+    @egress #CanaryRollout<CANARY_5PCT> -> coolify "deploy" { environment: "staging", transition: transition, task_id: task_id }
+    @egress #SubscriptionInvoice<INVOICED> -> stripe "invoice" { amount_usd: 49, currency: "usd", description: "Subscription settlement" }
+    @egress #TreasuryDisbursement<DISBURSED> -> treasury "payout" { amount_usd: spend, purpose: "Dual-control ratified disbursement" }
+    @egress #AutoLCodeModification<WORKTREE_PATCHED> -> mcp "verify_worktree_branch" { transition: transition, task_id: task_id, source: source }
+    @egress #AutoLCodeModification<CANARY_STAGED> -> coolify "deploy" { environment: "staging", transition: transition, task_id: task_id }
+    @egress #WorkforceRequisition<OFFER_DISPATCHED> -> email "dispatch_offer" { body: "Scoped offer from WorkforceRequisition." }
+}

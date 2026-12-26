@@ -1,0 +1,1957 @@
+// DISCLAIMER: Fictionalized synthetic benchmark model for compiler and runtime stress-testing only.
+// Figures and division names are illustrative placeholders; not affiliated with or endorsed by Alphabet Inc. or Google LLC.
+@enterprise AlphabetInc {
+    // =========================================================================
+    // 1. CONGLOMERATE FINANCIAL PLANE (Holding Company Level - SEC Form 10-K)
+    // =========================================================================
+    $ledger AlphabetTreasury<USD>                { init: 105420000000, floor: 10000000000, burn_rate_daily: 25000000 } // $105.42B Cash & Marketable Securities Treasury
+    $ledger ConglomerateCapitalReserve<USD>      { init: 50000000000, floor: 1000000000 }                              // $50.0B Strategic CapEx & Moonshot Reserve
+    $ledger AdvertiserGlobalPool<USD>            { init: 350301000000, floor: 0 }                                     // $350.301B Annual Google Services Customer Billing Commit
+    $ledger EnterpriseContractsPool<USD>         { init: 49021000000, floor: 0 }                                      // $49.021B Enterprise GCP & Workspace Contracts
+    $ledger ConsumerPaymentsPool<USD>            { init: 30000000000, floor: 0 }                                      // $30.0B Google Pay / Play consumer clearing float
+
+    // =========================================================================
+    // 2. CONGLOMERATE DOMAIN ENTITIES & WORKFLOW STATE MACHINES (FSMs)
+    // =========================================================================
+    #entity CapitalReallocation    { id: String, division: String }
+    #entity RegulatoryDefense      { id: String, jurisdiction: String }
+    #entity ExecutiveHiring        { id: String, role: String }
+    #entity SecFiling10K           { id: String, period: String }
+    #entity PlatformIncident       { id: String, severity: String }
+    #entity SoftwareChangeList     { id: String, changelist: String }
+    #entity VentureInvestment      { id: String, startup: String }
+    #entity GrowthEquityDeal       { id: String, scaleup: String }
+    #entity CorporateAcquisition   { id: String, target: String }
+    #entity CleanroomSanitation    { id: String, room_type: String }
+    #entity FacilityAlert          { id: String, facility_type: String }
+    #entity PhysicalSecurityAccess { id: String, checkpoint: String }
+
+    ~fsm #CapitalReallocation:     [REQUESTED -> CFO_REVIEWED -> ALLOCATED -> AUDITED | REJECTED] end: [REJECTED]
+    ~fsm #RegulatoryDefense:       [INQUIRY_FILED -> COUNSEL_AUDITED -> CLEARED | PENALIZED] end: [CLEARED, PENALIZED]
+    ~fsm #ExecutiveHiring:         [HEADCOUNT_OPENED -> CPO_VETTED -> FOUNDER_APPROVED | CANCELLED] end: [FOUNDER_APPROVED, CANCELLED]
+    ~fsm #SecFiling10K:            [DRAFTED -> CAO_CERTIFIED -> AUDIT_VERIFIED -> SEC_SUBMITTED | REVISION_REQUIRED] end: [SEC_SUBMITTED, REVISION_REQUIRED]
+    ~fsm #PlatformIncident:        [STANDBY -> ACTIVE -> RESOLVED]
+    ~fsm #SoftwareChangeList:      [CL_AUTHORED -> KOKORO_TESTED -> CRITIQUE_APPROVED -> TRUNK_MERGED | BUILD_BROKEN] end: [TRUNK_MERGED, BUILD_BROKEN]
+    ~fsm #VentureInvestment:       [DEAL_SOURCED -> DUE_DILIGENCE -> EQUITY_HELD -> LIQUIDITY_EXIT | WRITTEN_OFF] end: [LIQUIDITY_EXIT, WRITTEN_OFF]
+    ~fsm #GrowthEquityDeal:        [SERIES_C_SOURCED -> GROWTH_AUDITED -> EQUITY_CLOSED | PASSED] end: [EQUITY_CLOSED, PASSED]
+    ~fsm #CorporateAcquisition:    [TARGET_IDENTIFIED -> ANTITRUST_REVIEWED -> INTEGRATED | BLOCKED_BY_FTC] end: [INTEGRATED, BLOCKED_BY_FTC]
+    ~fsm #CleanroomSanitation:     [DIRTY -> STERILE | CONTAMINATED] end: [CONTAMINATED]
+    ~fsm #FacilityAlert:           [STANDBY -> ACTIVE -> RESOLVED]
+    ~fsm #PhysicalSecurityAccess:  [BADGE_PRESENTED -> CLEARED_FOR_ENTRY | ACCESS_DENIED] end: [ACCESS_DENIED]
+
+    // =========================================================================
+    // 3. CONGLOMERATE CYBERNETIC CONTROL PLANE
+    // =========================================================================
+    ^register reg_conglomerate_dividend_rate<USD> { init: 24500000, bounds: [5000000..50000000] } // $24.5M per division capital allocation tranche ($2.45B quarterly across 100 allocations)
+    ^probe p_alphabet_treasury                   { source: $AlphabetTreasury, target: 105420000000 }
+
+    ^controller ConglomerateCapitalPID [PID] {
+        tick_sec: 300.0
+        reads:    ^probe.p_alphabet_treasury
+        writes:   ^register.reg_conglomerate_dividend_rate
+        gains:    { kp: 0.15, ki: 0.02, kd: 0.05 }
+    }
+
+    // =========================================================================
+    // 4. CONGLOMERATE CONSTITUTIONAL LAWS
+    // =========================================================================
+    !constitution AlphabetHoldingBylaws {
+        invariant: $AlphabetTreasury >= 10000000000
+        audit_sep: *ChiefFinancialOfficer.driver != *AlphabetAuditCommittee.driver
+    }
+
+    // -------------------------------------------------------------------------
+    // Roles 1-18: Alphabet Holding Executive Governance & Fiduciary (1,220 FTEs)
+    // -------------------------------------------------------------------------
+    *human SundarPichaiCEO {
+        headcount: 1
+        level: "L10"
+        driver: "human-alphabet-ceo"
+        ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(45.0, 1.0), cost: Gamma(500.0, 50.0) }
+    }
+
+    *human LarryPageFounder {
+        headcount: 1
+        level: "L10"
+        driver: "human-founder-larry"
+        ~dist { latency: LogNormal(3.5, 0.5), pass: Beta(49.0, 1.0), cost: Gamma(100.0, 10.0) }
+    }
+
+    *human SergeyBrinFounder {
+        headcount: 1
+        level: "L10"
+        driver: "human-founder-sergey"
+        ~dist { latency: LogNormal(3.5, 0.5), pass: Beta(49.0, 1.0), cost: Gamma(100.0, 10.0) }
+    }
+
+    *human ChiefFinancialOfficer {
+        headcount: 1
+        level: "L10"
+        driver: "human-alphabet-cfo"
+        ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(350.0, 35.0) }
+    }
+
+    *human CorporateFinanceStaff {
+        headcount: 320
+        level: "L5"
+        shifts: 1
+        driver: "human-corporate-finance-staff"
+        ~dist { latency: LogNormal(1.8, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(150.0, 15.0) }
+    }
+
+    *human ChiefLegalOfficer {
+        headcount: 1
+        level: "L10"
+        shifts: 1
+        driver: "human-general-counsel"
+        ~dist { latency: LogNormal(2.5, 0.5), pass: Beta(46.0, 1.0), cost: Gamma(400.0, 40.0) }
+    }
+
+    *human CorporateLegalStaff {
+        headcount: 280
+        level: "L6"
+        shifts: 1
+        driver: "human-corporate-legal-staff"
+        ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(47.0, 1.0), cost: Gamma(180.0, 18.0) }
+    }
+
+    *human ChiefPeopleOfficer {
+        headcount: 1
+        level: "L10"
+        shifts: 1
+        driver: "human-chief-people-officer"
+        ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(250.0, 25.0) }
+    }
+
+    *human GlobalPeopleOpsStaff {
+        headcount: 350
+        level: "L4"
+        shifts: 1
+        driver: "human-global-people-ops-staff"
+        ~dist { latency: LogNormal(1.6, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(120.0, 12.0) }
+    }
+
+    *human ChiefInformationSecurityOfficer {
+        headcount: 1
+        level: "L10"
+        shifts: 1
+        driver: "human-alphabet-ciso"
+        ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(49.0, 1.0), cost: Gamma(300.0, 30.0) }
+    }
+
+    *human EnterpriseSecurityStaff {
+        headcount: 110
+        level: "L5"
+        shifts: 3
+        driver: "human-enterprise-security-staff"
+        ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(130.0, 13.0) }
+    }
+
+    *human ChiefAccountingOfficer {
+        headcount: 1
+        level: "L10"
+        shifts: 1
+        driver: "human-alphabet-cao"
+        ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(280.0, 28.0) }
+    }
+
+    *human CorporateAccountingStaff {
+        headcount: 90
+        level: "L5"
+        shifts: 1
+        driver: "human-corporate-accounting-staff"
+        ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(140.0, 14.0) }
+    }
+
+    *human FoundersExecutiveTrust {
+        headcount: 5
+        level: "L10"
+        shifts: 1
+        driver: "founder-class-b-steward"
+        ~dist { latency: LogNormal(4.0, 0.6), pass: Beta(49.0, 1.0), cost: Gamma(200.0, 20.0) }
+    }
+
+    *machine AlphabetAuditCommittee {
+        driver: "audit-sec-compliance"
+        ~dist { latency: LogNormal(0.5, 0.1), pass: Beta(99.0, 0.5), cost: Gamma(20.0, 2.0) }
+    }
+
+    *human InvestorRelationsVP {
+        headcount: 1
+        level: "L9"
+        shifts: 1
+        driver: "human-investor-relations-vp"
+        ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(180.0, 18.0) }
+    }
+
+    *human InvestorRelationsStaff {
+        headcount: 18
+        level: "L5"
+        shifts: 1
+        driver: "human-investor-relations-staff"
+        ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(110.0, 11.0) }
+    }
+
+    *human CorporateTaxStrategist {
+        headcount: 1
+        level: "L8"
+        shifts: 1
+        driver: "human-corporate-tax-lead"
+        ~dist { latency: LogNormal(2.2, 0.4), pass: Beta(47.0, 1.0), cost: Gamma(220.0, 22.0) }
+    }
+
+    *human GlobalTaxStaff {
+        headcount: 37
+        level: "L5"
+        shifts: 1
+        driver: "human-global-tax-staff"
+        ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(130.0, 13.0) }
+    }
+
+    // Holding Capital Allocation Workflow: CFO review -> CEO sign-off -> SEC Audit Committee verification
+    #CapitalReallocation<REQUESTED> -> *ChiefFinancialOfficer
+        spend: $AlphabetTreasury => ^register.reg_conglomerate_dividend_rate
+        when: [
+            $AlphabetTreasury >= 100000000000 => #CapitalReallocation<CFO_REVIEWED>
+        ]
+        ok: -> #CapitalReallocation<CFO_REVIEWED>
+        err: ?escalate -> #CapitalReallocation<REJECTED>
+
+    #CapitalReallocation<CFO_REVIEWED> -> *SundarPichaiCEO
+        spend: $ConglomerateCapitalReserve => 50000000
+        ok: -> #CapitalReallocation<ALLOCATED>
+        err: ?escalate -> #CapitalReallocation<REJECTED>
+
+    #CapitalReallocation<ALLOCATED> -> *AlphabetAuditCommittee
+        settle: $AlphabetTreasury => $ConglomerateCapitalReserve(25000000)
+        guard: !AlphabetHoldingBylaws.invariant
+        ok: -> #CapitalReallocation<AUDITED>
+        err: ?escalate -> #CapitalReallocation<REJECTED>
+
+    // Regulatory Defense: Chief Legal Officer reviews antitrust/subpoena compliance
+    #RegulatoryDefense<INQUIRY_FILED> -> *ChiefLegalOfficer
+        spend: $AlphabetTreasury => 25000000
+        ok: -> #RegulatoryDefense<COUNSEL_AUDITED>
+        err: ?escalate -> #RegulatoryDefense<PENALIZED>
+
+    #RegulatoryDefense<COUNSEL_AUDITED> -> #RegulatoryDefense<CLEARED>
+        settle: $AlphabetTreasury => $ConglomerateCapitalReserve(10000000)
+
+    // Executive Talent & Compensation: CPO vetting -> Founders Trust sign-off
+    #ExecutiveHiring<HEADCOUNT_OPENED> -> *ChiefPeopleOfficer
+        spend: $AlphabetTreasury => 1500000
+        ok: -> #ExecutiveHiring<CPO_VETTED>
+        err: ?escalate -> #ExecutiveHiring<CANCELLED>
+
+    #ExecutiveHiring<CPO_VETTED> -> *FoundersExecutiveTrust
+        spend: $AlphabetTreasury => 500000
+        ok: -> #ExecutiveHiring<FOUNDER_APPROVED>
+        err: ?escalate -> #ExecutiveHiring<CANCELLED>
+
+    // SEC 10-K / 10-Q Financial Reporting Workflow: CAO certification -> Audit Committee sign-off
+    #SecFiling10K<DRAFTED> -> *ChiefAccountingOfficer
+        spend: $AlphabetTreasury => 12000000
+        ok: -> #SecFiling10K<CAO_CERTIFIED>
+        err: ?escalate -> #SecFiling10K<REVISION_REQUIRED>
+
+    #SecFiling10K<CAO_CERTIFIED> -> *AlphabetAuditCommittee
+        spend: $AlphabetTreasury => 8000000
+        ok: -> #SecFiling10K<AUDIT_VERIFIED>
+        err: ?escalate -> #SecFiling10K<REVISION_REQUIRED>
+
+    #SecFiling10K<AUDIT_VERIFIED> -> #SecFiling10K<SEC_SUBMITTED>
+        settle: $AlphabetTreasury => $ConglomerateCapitalReserve(5000000)
+
+    // =========================================================================
+    // 5. SUBSIDIARY 1: GOOGLE SERVICES (140,500 FTEs + 105,000 TVCs)
+    // =========================================================================
+    @holon GoogleServices(
+        in:  [#CapitalReallocation<AUDITED>],
+        out: [#CapitalReallocation<AUDITED>]
+    ) {
+        $ledger ServicesOperatingCash<USD> { init: 139404000000, floor: 10000000000, burn_rate_daily: 12000000 }
+
+        !constitution GoogleServicesCharter {
+            invariant: $ServicesOperatingCash >= 10000000000
+            audit_sep: *ServicesExecutiveVP.driver != *AntitrustComplianceLead.driver
+        }
+
+        *human ServicesExecutiveVP {
+            headcount: 1
+            level: "L10"
+            shifts: 1
+            driver: "human-svp-google-services"
+            ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(150.0, 15.0) }
+        }
+
+        *human ServicesStrategyStaff {
+            headcount: 149
+            level: "L6"
+            shifts: 1
+            driver: "human-services-strategy-staff"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(120.0, 12.0) }
+        }
+
+        *machine AntitrustComplianceLead {
+            driver: "regulatory-compliance-validator"
+            ~dist { latency: LogNormal(0.4, 0.05), pass: Beta(98.0, 1.0), cost: Gamma(10.0, 1.0) }
+        }
+
+        // ---------------------------------------------------------------------
+        // 5a. Google Search & Ads (92,000 FTEs + 45,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon SearchAndAds(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            #entity SearchAdAuction { id: String, advertiser: String }
+            #entity SearchAlgorithmicQuery { id: String, term: String }
+
+            ~fsm #SearchAdAuction: [QUERY_ENTERED -> BID_MATCHED -> IMPRESSION_SERVED -> BILLED | FRAUD_DROPPED] end: [BILLED, FRAUD_DROPPED]
+            ~fsm #SearchAlgorithmicQuery: [SUBMITTED -> PM_SPECIFIED -> RANKED_EVALUATED -> DEPLOYED | ROLLBACK] end: [DEPLOYED, ROLLBACK]
+
+            *human SearchProductManager {
+                headcount: 2400
+                level: "L7"
+                shifts: 1
+                driver: "human-search-pm"
+                ~dist { latency: LogNormal(1.8, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(60.0, 6.0) }
+            }
+
+            *human SearchStaffSoftwareEngineer {
+                headcount: 62700
+                level: "L6"
+                shifts: 1
+                driver: "human-search-staff-swe"
+                ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(90.0, 9.0) }
+            }
+
+            *human KnowledgeGraphEngineer {
+                headcount: 6500
+                level: "L5"
+                shifts: 1
+                driver: "human-knowledge-graph-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(80.0, 8.0) }
+            }
+
+            *human EnterpriseAccountExecutive {
+                headcount: 12500
+                level: "L5"
+                shifts: 1
+                driver: "human-ad-sales-ae"
+                ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(42.0, 2.0), cost: Gamma(100.0, 10.0) }
+            }
+
+            *human AdsSupportAndOperationsStaff {
+                headcount: 6600
+                level: "L4"
+                shifts: 2
+                driver: "human-ads-support-ops"
+                ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(45.0, 4.5) }
+            }
+
+            *human TvcContentModerator {
+                headcount: 30000
+                level: "TVC-L2"
+                shifts: 3
+                driver: "tvc-vendor-trust-safety"
+                ~dist { latency: LogNormal(0.5, 0.1), pass: Beta(45.0, 1.0), cost: Gamma(15.0, 1.5) }
+            }
+
+            *ai AdPolicyEngine {
+                driver: "ad-policy-gemini-agent"
+                scope: ["workspace/*"]
+                deny_tools: ["treasury:*"]
+                ~dist { latency: LogNormal(0.2, 0.04), pass: Beta(35.0, 1.0), cost: Gamma(2.0, 0.2) }
+            }
+
+            *machine RealtimeAuctionDsp {
+                driver: "google-ad-auction-dsp"
+                ~dist { latency: LogNormal(0.1, 0.02), pass: Beta(99.0, 0.5), cost: Gamma(5.0, 0.5) }
+            }
+
+            #SearchAdAuction<QUERY_ENTERED> -> *AdPolicyEngine
+                spend: $ServicesOperatingCash => 50000
+                ok: -> #SearchAdAuction<BID_MATCHED>
+                err: ?escalate -> #SearchAdAuction<FRAUD_DROPPED>
+
+            #SearchAdAuction<BID_MATCHED> -> *RealtimeAuctionDsp
+                spend: $ServicesOperatingCash => 150000
+                when: [
+                    $AdvertiserGlobalPool >= 100000000000 => #SearchAdAuction<IMPRESSION_SERVED>
+                ]
+                ok: -> #SearchAdAuction<IMPRESSION_SERVED>
+                err: ?escalate -> #SearchAdAuction<FRAUD_DROPPED>
+
+            #SearchAdAuction<IMPRESSION_SERVED> -> #SearchAdAuction<BILLED>
+                settle: $AdvertiserGlobalPool => $ServicesOperatingCash(12000000)
+                settle: $ServicesOperatingCash => $AlphabetTreasury(3000000)
+
+            #SearchAlgorithmicQuery<SUBMITTED> -> *SearchProductManager
+                spend: $ServicesOperatingCash => 200000
+                ok: -> #SearchAlgorithmicQuery<PM_SPECIFIED>
+                err: ?escalate -> #SearchAlgorithmicQuery<ROLLBACK>
+
+            #SearchAlgorithmicQuery<PM_SPECIFIED> -> *SearchStaffSoftwareEngineer
+                spend: $ServicesOperatingCash => 500000
+                ok: -> #SearchAlgorithmicQuery<RANKED_EVALUATED>
+                err: ?escalate -> #SearchAlgorithmicQuery<ROLLBACK>
+
+            #SearchAlgorithmicQuery<RANKED_EVALUATED> -> #SearchAlgorithmicQuery<DEPLOYED>
+                settle: $AdvertiserGlobalPool => $ServicesOperatingCash(4000000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 5b. YouTube Media Platform (3,200 FTEs + 35,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon YouTube(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger CreatorPayoutPool<USD> { init: 20000000000, floor: 2000000000 }
+
+            #entity YouTubeVideo { id: String, channel: String }
+            ~fsm #YouTubeVideo: [UPLOADED -> COPYRIGHT_SCANNED -> TVC_AUDITED -> STREAMED -> MONETIZED | DEMONETIZED] end: [MONETIZED, DEMONETIZED]
+
+            *human YouTubeVicePresident {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-vp-youtube-ops"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(140.0, 14.0) }
+            }
+
+            *human CreatorPartnershipLead {
+                headcount: 650
+                level: "L6"
+                shifts: 1
+                driver: "human-creator-partner-lead"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(46.0, 1.0), cost: Gamma(80.0, 8.0) }
+            }
+
+            *human CopyrightOperationsCounsel {
+                headcount: 220
+                level: "L6"
+                shifts: 1
+                driver: "human-copyright-legal-counsel"
+                ~dist { latency: LogNormal(2.2, 0.4), pass: Beta(47.0, 1.0), cost: Gamma(120.0, 12.0) }
+            }
+
+            *human YouTubeProductAndEngineering {
+                headcount: 2329
+                level: "L5"
+                shifts: 1
+                driver: "human-youtube-swe-and-pm"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(95.0, 9.0) }
+            }
+
+            *human TvcVideoQualityReviewer {
+                headcount: 27000
+                level: "TVC-L2"
+                shifts: 3
+                driver: "tvc-video-quality-reviewer"
+                ~dist { latency: LogNormal(0.6, 0.1), pass: Beta(46.0, 1.0), cost: Gamma(12.0, 1.2) }
+            }
+
+            *machine ContentIdMatcher {
+                driver: "content-id-matcher-v4"
+                ~dist { latency: LogNormal(0.4, 0.08), pass: Beta(32.0, 1.0), cost: Gamma(3.0, 0.3) }
+            }
+
+            *machine YouTubeEdgeCdn {
+                driver: "youtube-video-cdn"
+                ~dist { latency: LogNormal(0.2, 0.05), pass: Beta(96.0, 1.0), cost: Gamma(8.0, 0.8) }
+            }
+
+            #YouTubeVideo<UPLOADED> -> *ContentIdMatcher
+                spend: $ServicesOperatingCash => 80000
+                ok: -> #YouTubeVideo<COPYRIGHT_SCANNED>
+                err: ?escalate -> #YouTubeVideo<DEMONETIZED>
+
+            #YouTubeVideo<COPYRIGHT_SCANNED> -> *TvcVideoQualityReviewer
+                spend: $ServicesOperatingCash => 60000
+                ok: -> #YouTubeVideo<TVC_AUDITED>
+                err: ?escalate -> #YouTubeVideo<DEMONETIZED>
+
+            #YouTubeVideo<TVC_AUDITED> -> *YouTubeEdgeCdn
+                spend: $ServicesOperatingCash => 120000
+                ok: -> #YouTubeVideo<STREAMED>
+                err: ?escalate -> #YouTubeVideo<DEMONETIZED>
+
+            #YouTubeVideo<STREAMED> -> #YouTubeVideo<MONETIZED>
+                settle: $AdvertiserGlobalPool => $CreatorPayoutPool(5500000)
+                settle: $AdvertiserGlobalPool => $ServicesOperatingCash(4500000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 5c. Android, Chrome & Google Play (15,250 FTEs + 5,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon AndroidAndPlay(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger PlayDevDisbursements<USD> { init: 15000000000, floor: 1500000000 }
+
+            #entity PlayAppPurchase { id: String, developer: String }
+            ~fsm #PlayAppPurchase: [IN_APP_CHECKOUT -> PLAY_PROTECT_AUDITED -> SETTLED | CHARGEBACK] end: [SETTLED, CHARGEBACK]
+
+            *human AndroidEcosystemVP {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-vp-android-ecosystem"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(150.0, 15.0) }
+            }
+
+            *human AndroidKernelEngineer {
+                headcount: 5400
+                level: "L5"
+                shifts: 1
+                driver: "human-android-kernel-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(110.0, 10.0) }
+            }
+
+            *human ChromeBrowserEngineer {
+                headcount: 4800
+                level: "L5"
+                shifts: 1
+                driver: "human-chrome-browser-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(105.0, 10.0) }
+            }
+
+            *human DeveloperRelationsLead {
+                headcount: 1200
+                level: "L6"
+                shifts: 1
+                driver: "human-play-devrel-lead"
+                ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(70.0, 7.0) }
+            }
+
+            *human PlayPlatformOperationsStaff {
+                headcount: 3849
+                level: "L4"
+                shifts: 1
+                driver: "human-play-platform-ops"
+                ~dist { latency: LogNormal(1.6, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(60.0, 6.0) }
+            }
+
+            *human TvcPlayAppReviewer {
+                headcount: 5000
+                level: "TVC-L2"
+                shifts: 2
+                driver: "tvc-play-app-reviewer"
+                ~dist { latency: LogNormal(0.7, 0.1), pass: Beta(46.0, 1.0), cost: Gamma(15.0, 1.5) }
+            }
+
+            *machine PlayProtectScanner {
+                driver: "play-protect-security-engine"
+                ~dist { latency: LogNormal(0.3, 0.05), pass: Beta(45.0, 1.0), cost: Gamma(4.0, 0.4) }
+            }
+
+            *machine GooglePlayBilling {
+                driver: "google-play-billing-ledger"
+                ~dist { latency: LogNormal(0.2, 0.02), pass: Beta(98.0, 0.5), cost: Gamma(6.0, 0.6) }
+            }
+
+            #PlayAppPurchase<IN_APP_CHECKOUT> -> *PlayProtectScanner
+                spend: $ServicesOperatingCash => 50000
+                ok: -> #PlayAppPurchase<PLAY_PROTECT_AUDITED>
+                err: ?escalate -> #PlayAppPurchase<CHARGEBACK>
+
+            #PlayAppPurchase<PLAY_PROTECT_AUDITED> -> #PlayAppPurchase<SETTLED>
+                settle: $AdvertiserGlobalPool => $PlayDevDisbursements(8500000)
+                settle: $AdvertiserGlobalPool => $ServicesOperatingCash(1500000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 5d. Hardware & Consumer Devices (14,100 FTEs + 8,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon DevicesAndHardware(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger HardwareSupplyChainFund<USD> { init: 12000000000, floor: 1000000000 }
+
+            #entity PixelDevice { id: String, serial: String }
+            #entity CustomSiliconWafer { id: String, chip: String }
+
+            ~fsm #PixelDevice: [COMPONENT_SOURCED -> ASSEMBLED -> QA_TESTED -> RETAIL_SOLD | RMA_DEFECT] end: [RETAIL_SOLD, RMA_DEFECT]
+            ~fsm #CustomSiliconWafer: [DESIGNED -> FABRICATED -> PACKAGED | YIELD_DEFECT] end: [PACKAGED, YIELD_DEFECT]
+
+            *human HardwareEngineeringVP {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-vp-hardware-eng"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(160.0, 16.0) }
+            }
+
+            *human TensorSiliconArchitect {
+                headcount: 2100
+                level: "L7"
+                shifts: 1
+                driver: "human-silicon-soc-architect"
+                ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(46.0, 1.0), cost: Gamma(180.0, 18.0) }
+            }
+
+            *human SupplyChainProcurementLead {
+                headcount: 1800
+                level: "L6"
+                shifts: 1
+                driver: "human-supply-chain-lead"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(90.0, 9.0) }
+            }
+
+            *human DeviceQaEngineer {
+                headcount: 4200
+                level: "L4"
+                shifts: 2
+                driver: "human-hardware-qa"
+                ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(30.0, 3.0) }
+            }
+
+            *human HardwareProductAndFirmwareEng {
+                headcount: 5999
+                level: "L5"
+                shifts: 1
+                driver: "human-hardware-firmware-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(100.0, 10.0) }
+            }
+
+            *human TvcHardwareManufacturingSupport {
+                headcount: 8000
+                level: "TVC-L2"
+                shifts: 2
+                driver: "tvc-hardware-factory-qa"
+                ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(46.0, 1.0), cost: Gamma(20.0, 2.0) }
+            }
+
+            *machine FoxconnAssemblyLine {
+                driver: "hardware-assembly-partner"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(46.0, 1.0), cost: Gamma(50.0, 5.0) }
+            }
+
+            *machine TsmcSiliconFoundry {
+                driver: "tsmc-foundry-partner"
+                ~dist { latency: LogNormal(3.0, 0.4), pass: Beta(47.0, 1.0), cost: Gamma(250.0, 20.0) }
+            }
+
+            #CustomSiliconWafer<DESIGNED> -> *TsmcSiliconFoundry
+                spend: $HardwareSupplyChainFund => 3000000
+                ok: -> #CustomSiliconWafer<FABRICATED>
+                err: ?escalate -> #CustomSiliconWafer<YIELD_DEFECT>
+
+            #CustomSiliconWafer<FABRICATED> -> #CustomSiliconWafer<PACKAGED>
+                settle: $HardwareSupplyChainFund => $ServicesOperatingCash(1000000)
+
+            #PixelDevice<COMPONENT_SOURCED> -> *FoxconnAssemblyLine
+                spend: $HardwareSupplyChainFund => 1800000
+                ok: -> #PixelDevice<ASSEMBLED>
+                err: ?escalate -> #PixelDevice<RMA_DEFECT>
+
+            #PixelDevice<ASSEMBLED> -> *DeviceQaEngineer
+                spend: $HardwareSupplyChainFund => 250000
+                ok: -> #PixelDevice<QA_TESTED>
+                err: ?escalate -> #PixelDevice<RMA_DEFECT>
+
+            #PixelDevice<QA_TESTED> -> #PixelDevice<RETAIL_SOLD>
+                settle: $AdvertiserGlobalPool => $HardwareSupplyChainFund(6000000)
+                settle: $AdvertiserGlobalPool => $ServicesOperatingCash(2000000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 5e. Google Workspace (6,800 FTEs + 4,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon GoogleWorkspace(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger WorkspaceOperatingPool<USD> { init: 8000000000, floor: 800000000 }
+
+            #entity WorkspaceSubscription { id: String, domain: String }
+            ~fsm #WorkspaceSubscription: [TRIAL_STARTED -> SPAM_FILTERED -> STORAGE_PROVISIONED -> SEATS_COMMITTED | CHURNED] end: [SEATS_COMMITTED, CHURNED]
+
+            *human WorkspaceGeneralManager {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-workspace-gm"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(150.0, 15.0) }
+            }
+
+            *human GmailAntiSpamLead {
+                headcount: 180
+                level: "L6"
+                shifts: 1
+                driver: "human-gmail-anti-spam-lead"
+                ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(85.0, 8.0) }
+            }
+
+            *human WorkspaceProductAndSwe {
+                headcount: 6619
+                level: "L5"
+                shifts: 1
+                driver: "human-workspace-product-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(95.0, 9.0) }
+            }
+
+            *human TvcWorkspaceSupportSpecialist {
+                headcount: 4000
+                level: "TVC-L2"
+                shifts: 2
+                driver: "tvc-workspace-tier-support"
+                ~dist { latency: LogNormal(0.8, 0.1), pass: Beta(46.0, 1.0), cost: Gamma(18.0, 1.8) }
+            }
+
+            *ai SpamClassificationEngine {
+                driver: "gmail-spam-classifier-ai"
+                scope: ["workspace/*"]
+                deny_tools: ["treasury:*"]
+                ~dist { latency: LogNormal(0.2, 0.05), pass: Beta(48.0, 1.0), cost: Gamma(3.0, 0.3) }
+            }
+
+            *machine WorkspaceStorageFabric {
+                driver: "workspace-colossus-store"
+                ~dist { latency: LogNormal(0.3, 0.05), pass: Beta(98.0, 0.5), cost: Gamma(8.0, 0.8) }
+            }
+
+            #WorkspaceSubscription<TRIAL_STARTED> -> *SpamClassificationEngine
+                spend: $WorkspaceOperatingPool => 50000
+                ok: -> #WorkspaceSubscription<SPAM_FILTERED>
+                err: ?escalate -> #WorkspaceSubscription<CHURNED>
+
+            #WorkspaceSubscription<SPAM_FILTERED> -> *WorkspaceStorageFabric
+                spend: $WorkspaceOperatingPool => 150000
+                ok: -> #WorkspaceSubscription<STORAGE_PROVISIONED>
+                err: ?escalate -> #WorkspaceSubscription<CHURNED>
+
+            #WorkspaceSubscription<STORAGE_PROVISIONED> -> #WorkspaceSubscription<SEATS_COMMITTED>
+                settle: $EnterpriseContractsPool => $WorkspaceOperatingPool(8000000)
+                settle: $WorkspaceOperatingPool => $ServicesOperatingCash(2000000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 5f. Google Maps & Geospatial (5,500 FTEs + 5,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon GoogleMapsAndGeo(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger GeoInfrastructureFund<USD> { init: 5000000000, floor: 500000000 }
+
+            #entity GeoTileUpdate { id: String, quadkey: String }
+            ~fsm #GeoTileUpdate: [IMAGERY_INGESTED -> VECTOR_MAPPED -> TVC_VERIFIED -> TILES_SERVED | ANOMALY_REJECTED] end: [TILES_SERVED, ANOMALY_REJECTED]
+
+            *human GoogleMapsVP {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-maps-vp"
+                ~dist { latency: LogNormal(2.4, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(140.0, 14.0) }
+            }
+
+            *human CartographyGisEngineer {
+                headcount: 3200
+                level: "L5"
+                shifts: 1
+                driver: "human-gis-cartographer"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(80.0, 8.0) }
+            }
+
+            *human GeoProductAndNavSwe {
+                headcount: 2299
+                level: "L5"
+                shifts: 1
+                driver: "human-geo-nav-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(90.0, 9.0) }
+            }
+
+            *human LocalBusinessVerifier {
+                headcount: 5000
+                level: "TVC-L1"
+                shifts: 2
+                driver: "tvc-local-business-verifier"
+                ~dist { latency: LogNormal(0.8, 0.2), pass: Beta(45.0, 1.0), cost: Gamma(15.0, 1.5) }
+            }
+
+            *machine MapsRoutingEngine {
+                driver: "maps-global-routing-matrix"
+                ~dist { latency: LogNormal(0.1, 0.02), pass: Beta(99.0, 0.5), cost: Gamma(5.0, 0.5) }
+            }
+
+            #GeoTileUpdate<IMAGERY_INGESTED> -> *CartographyGisEngineer
+                spend: $GeoInfrastructureFund => 250000
+                ok: -> #GeoTileUpdate<VECTOR_MAPPED>
+                err: ?escalate -> #GeoTileUpdate<ANOMALY_REJECTED>
+
+            #GeoTileUpdate<VECTOR_MAPPED> -> *LocalBusinessVerifier
+                spend: $GeoInfrastructureFund => 100000
+                ok: -> #GeoTileUpdate<TVC_VERIFIED>
+                err: ?escalate -> #GeoTileUpdate<ANOMALY_REJECTED>
+
+            #GeoTileUpdate<TVC_VERIFIED> -> *MapsRoutingEngine
+                spend: $GeoInfrastructureFund => 150000
+                ok: -> #GeoTileUpdate<TILES_SERVED>
+                err: ?escalate -> #GeoTileUpdate<ANOMALY_REJECTED>
+        }
+
+        // ---------------------------------------------------------------------
+        // 5g. Google Payments & Commerce (3,500 FTEs + 3,000 TVCs)
+        // ---------------------------------------------------------------------
+        @holon GooglePayments(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger PaymentClearingEscrow<USD> { init: 6000000000, floor: 600000000 }
+
+            #entity PaymentTransaction { id: String, txn: String }
+            ~fsm #PaymentTransaction: [AUTH_REQUESTED -> FRAUD_EVALUATED -> ROUTED -> SETTLED | CHARGEBACK_BLOCKED] end: [SETTLED, CHARGEBACK_BLOCKED]
+
+            *human GooglePayProductLead {
+                headcount: 1
+                level: "L8"
+                shifts: 1
+                driver: "human-gpay-product-lead"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(130.0, 13.0) }
+            }
+
+            *human PaymentFraudAnalyst {
+                headcount: 850
+                level: "L5"
+                shifts: 1
+                driver: "human-fraud-risk-analyst"
+                ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(50.0, 5.0) }
+            }
+
+            *human PaymentsEngineeringAndOps {
+                headcount: 2649
+                level: "L5"
+                shifts: 1
+                driver: "human-payments-swe-ops"
+                ~dist { latency: LogNormal(1.8, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(90.0, 9.0) }
+            }
+
+            *human TvcPaymentOperationsSpecialist {
+                headcount: 3000
+                level: "TVC-L2"
+                shifts: 2
+                driver: "tvc-payment-ops-specialist"
+                ~dist { latency: LogNormal(0.7, 0.1), pass: Beta(46.0, 1.0), cost: Gamma(16.0, 1.6) }
+            }
+
+            *ai PaymentFraudDetector {
+                driver: "payment-fraud-shield-ai"
+                scope: ["workspace/*"]
+                deny_tools: ["treasury:*"]
+                ~dist { latency: LogNormal(0.1, 0.02), pass: Beta(48.0, 1.0), cost: Gamma(2.0, 0.2) }
+            }
+
+            *machine PaymentClearingNetwork {
+                driver: "visa-mastercard-tokenized-gateway"
+                ~dist { latency: LogNormal(0.2, 0.04), pass: Beta(98.0, 0.5), cost: Gamma(5.0, 0.5) }
+            }
+
+            #PaymentTransaction<AUTH_REQUESTED> -> *PaymentFraudDetector
+                spend: $PaymentClearingEscrow => 20000
+                ok: -> #PaymentTransaction<FRAUD_EVALUATED>
+                err: ?escalate -> #PaymentTransaction<CHARGEBACK_BLOCKED>
+
+            #PaymentTransaction<FRAUD_EVALUATED> -> *PaymentClearingNetwork
+                spend: $PaymentClearingEscrow => 80000
+                ok: -> #PaymentTransaction<ROUTED>
+                err: ?escalate -> #PaymentTransaction<CHARGEBACK_BLOCKED>
+
+            #PaymentTransaction<ROUTED> -> #PaymentTransaction<SETTLED>
+                settle: $ConsumerPaymentsPool => $PaymentClearingEscrow(5000000)
+                settle: $PaymentClearingEscrow => $ServicesOperatingCash(500000)
+        }
+    }
+
+    // =========================================================================
+    // 6. SUBSIDIARY 2: GOOGLE CLOUD (34,200 FTEs + 12,000 TVCs)
+    // =========================================================================
+    @holon GoogleCloud(
+        in:  [#CapitalReallocation<AUDITED>],
+        out: [#CapitalReallocation<AUDITED>]
+    ) {
+        $ledger CloudOperatingPool<USD> { init: 13910000000, floor: 1500000000, burn_rate_daily: 2500000 }
+
+        ^register reg_gcp_tpu_pricing<USD> { init: 450000, bounds: [100000..1000000] }
+        ^probe p_cloud_cash                { source: $CloudOperatingPool, target: 13910000000 }
+
+        ^controller GcpDynamicPricingPID [PID] {
+            tick_sec: 60.0
+            reads:    ^probe.p_cloud_cash
+            writes:   ^register.reg_gcp_tpu_pricing
+            gains:    { kp: 0.1, ki: 0.01, kd: 0.03 }
+        }
+
+        !constitution CloudSlaGuarantee {
+            invariant: $CloudOperatingPool >= 1500000000
+            audit_sep: *BorgScheduler.driver != *MandiantIncidentCommander.driver
+        }
+
+        *human GoogleCloudCEO {
+            headcount: 1
+            level: "L10"
+            shifts: 1
+            driver: "human-ceo-google-cloud"
+            ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(200.0, 20.0) }
+        }
+
+        *human CloudEnterpriseSalesVP {
+            headcount: 8200
+            level: "L9"
+            shifts: 1
+            driver: "human-enterprise-sales-lead"
+            ~dist { latency: LogNormal(3.0, 0.4), pass: Beta(40.0, 2.0), cost: Gamma(150.0, 15.0) }
+        }
+
+        *human SolutionsArchitect {
+            headcount: 6500
+            level: "L6"
+            shifts: 1
+            driver: "human-cloud-solutions-architect"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(90.0, 9.0) }
+        }
+
+        *human CloudEnterpriseSre {
+            headcount: 5800
+            level: "L5"
+            shifts: 3
+            driver: "human-gcp-sre-specialist"
+            ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(45.0, 2.0), cost: Gamma(80.0, 5.0) }
+        }
+
+        *human CloudInfrastructureSwe {
+            headcount: 8950
+            level: "L4"
+            shifts: 1
+            driver: "human-cloud-infra-swe"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(100.0, 10.0) }
+        }
+
+        *human DataCenterOperationsTech {
+            headcount: 2400
+            level: "L4"
+            shifts: 3
+            driver: "human-datacenter-ops-tech"
+            ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(40.0, 4.0) }
+        }
+
+        *human MandiantIncidentCommander {
+            headcount: 1799
+            level: "L7"
+            shifts: 3
+            driver: "mandiant-incident-commander"
+            ~dist { latency: LogNormal(1.8, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(90.0, 8.0) }
+        }
+
+        *human TvcCloudDataCenterTech {
+            headcount: 12000
+            level: "TVC-L2"
+            shifts: 3
+            driver: "tvc-cloud-datacenter-tech"
+            ~dist { latency: LogNormal(1.2, 0.2), pass: Beta(46.0, 1.0), cost: Gamma(25.0, 2.5) }
+        }
+
+        *ai ThreatIntelligenceAgent {
+            driver: "mandiant-ai-threat-hunter"
+            scope: ["workspace/*"]
+            deny_tools: ["treasury:*"]
+            ~dist { latency: LogNormal(0.6, 0.1), pass: Beta(46.0, 1.0), cost: Gamma(15.0, 1.5) }
+        }
+
+        *machine BorgScheduler {
+            driver: "borg-allocator-v4"
+            ~dist { latency: LogNormal(0.3, 0.05), pass: Beta(49.0, 1.0), cost: Gamma(15.0, 1.5) }
+        }
+
+        #entity CloudClusterSlice { id: String, customer: String }
+        #entity EnterpriseSlaContract { id: String, client: String }
+
+        ~fsm #CloudClusterSlice: [REQUESTED -> TPU_ALLOCATED -> EXECUTING -> COMPLETED | OUTAGE_FAILED] end: [COMPLETED, OUTAGE_FAILED]
+        ~fsm #EnterpriseSlaContract: [DRAFTED -> NEGOTIATED -> COMMITTED | LOST] end: [COMMITTED, LOST]
+
+        #CloudClusterSlice<REQUESTED> -> *BorgScheduler
+            spend: $CloudOperatingPool => ^register.reg_gcp_tpu_pricing
+            ok: -> #CloudClusterSlice<TPU_ALLOCATED>
+            err: ?escalate -> #CloudClusterSlice<OUTAGE_FAILED>
+
+        #CloudClusterSlice<TPU_ALLOCATED> -> *CloudEnterpriseSre
+            spend: $CloudOperatingPool => 250000
+            ok: -> #CloudClusterSlice<EXECUTING>
+            err: ?escalate -> #CloudClusterSlice<OUTAGE_FAILED>
+
+        #CloudClusterSlice<EXECUTING> -> #CloudClusterSlice<COMPLETED>
+            settle: $EnterpriseContractsPool => $CloudOperatingPool(20000000)
+            settle: $CloudOperatingPool => $AlphabetTreasury(4000000)
+
+        #EnterpriseSlaContract<DRAFTED> -> *CloudEnterpriseSalesVP
+            spend: $CloudOperatingPool => 800000
+            when: [
+                $EnterpriseContractsPool >= 10000000000 => #EnterpriseSlaContract<NEGOTIATED>
+            ]
+            ok: -> #EnterpriseSlaContract<NEGOTIATED>
+            err: ?escalate -> #EnterpriseSlaContract<LOST>
+
+        #EnterpriseSlaContract<NEGOTIATED> -> #EnterpriseSlaContract<COMMITTED>
+            settle: $EnterpriseContractsPool => $CloudOperatingPool(50000000)
+            settle: $CloudOperatingPool => $AlphabetTreasury(10000000)
+    }
+
+    // =========================================================================
+    // 7. SUBSIDIARY 3: GOOGLE DEEPMIND & ISOMORPHIC (6,800 FTEs + 12,000 TVCs)
+    // =========================================================================
+    @holon GoogleDeepMind(
+        in:  [#CapitalReallocation<AUDITED>],
+        out: [#CapitalReallocation<AUDITED>]
+    ) {
+        $ledger DeepMindComputeBudget<USD> { init: 15000000000, floor: 2000000000, burn_rate_daily: 18000000, role: operating }
+
+        ^register reg_deepmind_training_spend<USD> { init: 2500000, bounds: [500000..10000000] }
+        ^probe p_deepmind_alignment_pass           { source: *FrontierAlignmentRedTeam, window_sec: 3600 }
+
+        ^controller DeepMindSafetyKelly [Kelly] {
+            tick_sec: 120.0
+            reads:    ^probe.p_deepmind_alignment_pass
+            writes:   ^register.reg_deepmind_training_spend
+            fraction: 0.5
+        }
+
+        !constitution FrontierSafetyFramework {
+            invariant: $DeepMindComputeBudget >= 2000000000
+            audit_sep: *TpuTrainerSuperpod.driver != *FrontierAlignmentRedTeam.driver
+        }
+
+        *human DemisHassabisCEO {
+            headcount: 1
+            level: "L10"
+            shifts: 1
+            driver: "human-ceo-deepmind"
+            ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(48.0, 1.0), cost: Gamma(350.0, 35.0) }
+        }
+
+        *human DeepMindFellow {
+            headcount: 450
+            level: "L10"
+            shifts: 1
+            driver: "human-fellow-scientist"
+            ~dist { latency: LogNormal(4.0, 0.6), pass: Beta(48.0, 1.0), cost: Gamma(300.0, 25.0) }
+        }
+
+        *human AiResearchScientistAndSwe {
+            headcount: 4850
+            level: "L6"
+            shifts: 1
+            driver: "human-ai-research-swe"
+            ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(160.0, 16.0) }
+        }
+
+        *human AiSafetyResearcher {
+            headcount: 600
+            level: "L5"
+            shifts: 1
+            driver: "human-ai-safety-researcher"
+            ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(47.0, 1.0), cost: Gamma(150.0, 15.0) }
+        }
+
+        *human TpuSuperpodOpsEngineer {
+            headcount: 499
+            level: "L5"
+            shifts: 3
+            driver: "human-tpu-superpod-ops"
+            ~dist { latency: LogNormal(1.8, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(100.0, 10.0) }
+        }
+
+        *human TvcRlhfAnnotator {
+            headcount: 12000
+            level: "TVC-L1"
+            shifts: 2
+            driver: "tvc-rlhf-annotator-driver"
+            ~dist { latency: LogNormal(0.8, 0.2), pass: Beta(44.0, 1.0), cost: Gamma(20.0, 2.0) }
+        }
+
+        *ai FrontierAlignmentRedTeam {
+            driver: "deepmind-safety-agent"
+            scope: ["workspace/*"]
+            deny_tools: ["treasury:*"]
+            ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(42.0, 1.0), cost: Gamma(60.0, 6.0) }
+        }
+
+        *machine TpuTrainerSuperpod {
+            driver: "tpu-v6e-megacluster"
+            ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(28.0, 2.0), cost: Gamma(200.0, 20.0) }
+        }
+
+        *machine ModelWeightsDeployer {
+            driver: "borg-model-deployer"
+            ~dist { latency: LogNormal(0.5, 0.1), pass: Beta(98.0, 1.0), cost: Gamma(10.0, 1.0) }
+        }
+
+        #entity GeminiModel { id: String, version: String }
+        ~fsm #GeminiModel: [DATA_CURATED -> TRAINING -> ALIGNMENT_AUDITED -> STAGED -> DEPLOYED | DEFECTIVE] end: [DEPLOYED, DEFECTIVE]
+
+        #GeminiModel<DATA_CURATED> -> *TpuTrainerSuperpod
+            spend: $DeepMindComputeBudget => ^register.reg_deepmind_training_spend
+            ok: -> #GeminiModel<TRAINING>
+            err: ?escalate -> #GeminiModel<DEFECTIVE>
+
+        #GeminiModel<TRAINING> -> *FrontierAlignmentRedTeam
+            spend: $DeepMindComputeBudget => 1200000
+            guard: !FrontierSafetyFramework.invariant
+            when: [
+                $DeepMindComputeBudget >= 5000000000 => #GeminiModel<ALIGNMENT_AUDITED>
+            ]
+            ok: -> #GeminiModel<ALIGNMENT_AUDITED>
+            err: ?escalate -> #GeminiModel<DEFECTIVE>
+
+        #GeminiModel<ALIGNMENT_AUDITED> -> *DeepMindFellow
+            spend: $AlphabetTreasury => 5000000
+            ok: -> #GeminiModel<STAGED>
+            err: ?escalate -> #GeminiModel<DEFECTIVE>
+
+        #GeminiModel<STAGED> -> *ModelWeightsDeployer
+            inhibited_by: #PlatformIncident<ACTIVE>
+            ok: -> #GeminiModel<DEPLOYED>
+            err: ?escalate -> #GeminiModel<STAGED>
+
+        // ---------------------------------------------------------------------
+        // 7b. Isomorphic Labs (400 FTEs)
+        // ---------------------------------------------------------------------
+        @holon IsomorphicLabs(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger IsomorphicDiscoveryBudget<USD> { init: 3000000000, floor: 300000000 }
+
+            #entity DrugCandidate { id: String, target: String }
+            ~fsm #DrugCandidate: [TARGET_SCREENED -> STRUCTURE_FOLDED -> BINDING_CONFIRMED -> PHARMA_PARTNERED | SYNTHESIS_FAILED] end: [PHARMA_PARTNERED, SYNTHESIS_FAILED]
+
+            *human IsomorphicChiefScientist {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-isomorphic-chief-scientist"
+                ~dist { latency: LogNormal(3.0, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(250.0, 25.0) }
+            }
+
+            *human ComputationalBiophysicist {
+                headcount: 280
+                level: "L6"
+                shifts: 1
+                driver: "human-biophysicist-lead"
+                ~dist { latency: LogNormal(2.5, 0.3), pass: Beta(46.0, 1.0), cost: Gamma(140.0, 14.0) }
+            }
+
+            *human PharmaAllianceDirector {
+                headcount: 35
+                level: "L7"
+                shifts: 1
+                driver: "human-pharma-alliance-dir"
+                ~dist { latency: LogNormal(3.5, 0.5), pass: Beta(40.0, 2.0), cost: Gamma(200.0, 20.0) }
+            }
+
+            *human BioinformaticsSoftwareEng {
+                headcount: 84
+                level: "L5"
+                shifts: 1
+                driver: "human-bioinformatics-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(95.0, 9.0) }
+            }
+
+            *machine AlphaFoldInferenceCluster {
+                driver: "alphafold3-hpc-cluster"
+                ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(45.0, 1.0), cost: Gamma(60.0, 6.0) }
+            }
+
+            #DrugCandidate<TARGET_SCREENED> -> *AlphaFoldInferenceCluster
+                spend: $IsomorphicDiscoveryBudget => 800000
+                ok: -> #DrugCandidate<STRUCTURE_FOLDED>
+                err: ?escalate -> #DrugCandidate<SYNTHESIS_FAILED>
+
+            #DrugCandidate<STRUCTURE_FOLDED> -> *ComputationalBiophysicist
+                spend: $IsomorphicDiscoveryBudget => 1200000
+                ok: -> #DrugCandidate<BINDING_CONFIRMED>
+                err: ?escalate -> #DrugCandidate<SYNTHESIS_FAILED>
+
+            #DrugCandidate<BINDING_CONFIRMED> -> #DrugCandidate<PHARMA_PARTNERED>
+                settle: $EnterpriseContractsPool => $IsomorphicDiscoveryBudget(40000000)
+                settle: $IsomorphicDiscoveryBudget => $AlphabetTreasury(10000000)
+        }
+    }
+
+    // =========================================================================
+    // 8. SUBSIDIARY 4: OTHER BETS (7,800 FTEs + 1,000 TVCs)
+    // =========================================================================
+    @holon OtherBets(
+        in:  [#CapitalReallocation<AUDITED>],
+        out: [#CapitalReallocation<AUDITED>]
+    ) {
+        $ledger OtherBetsEscrowPool<USD> { init: 8000000000, floor: 1000000000, burn_rate_daily: 10000000 }
+
+        !constitution OtherBetsFiduciaryFloor {
+            invariant: $OtherBetsEscrowPool >= 1000000000
+            audit_sep: *OtherBetsManagingDirector.driver != *MoonshotComptroller.driver
+        }
+
+        *human OtherBetsManagingDirector {
+            headcount: 1
+            level: "L10"
+            shifts: 1
+            driver: "human-other-bets-md"
+            ~dist { latency: LogNormal(3.0, 0.4), pass: Beta(40.0, 1.0), cost: Gamma(200.0, 20.0) }
+        }
+
+        *human PortfolioOpsStaff {
+            headcount: 19
+            level: "L6"
+            shifts: 1
+            driver: "human-other-bets-ops-staff"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(100.0, 10.0) }
+        }
+
+        *machine MoonshotComptroller {
+            driver: "moonshot-fiduciary-auditor"
+            ~dist { latency: LogNormal(0.5, 0.1), pass: Beta(98.0, 0.5), cost: Gamma(15.0, 1.5) }
+        }
+
+        // ---------------------------------------------------------------------
+        // 8a. Waymo (4,700 FTEs + 800 TVCs)
+        // ---------------------------------------------------------------------
+        @holon Waymo(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger WaymoFleetReserve<USD> { init: 4500000000, floor: 500000000 }
+
+            !constitution WaymoSafetyStandard {
+                invariant: $WaymoFleetReserve >= 500000000
+                audit_sep: *WaymoDriverGen6.driver != *RemoteSafetyOperator.driver
+            }
+
+            #entity WaymoRide { id: String, city: String }
+            ~fsm #WaymoRide: [HAIL_BOOKED -> AUTONOMOUS_EN_ROUTE -> RIDE_COMPLETED | REMOTE_INTERVENTION] end: [RIDE_COMPLETED]
+
+            *human WaymoCoCEO {
+                headcount: 2
+                level: "L10"
+                shifts: 1
+                driver: "human-co-ceo-waymo"
+                ~dist { latency: LogNormal(2.8, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(220.0, 20.0) }
+            }
+
+            *human SafetyValidationEngineer {
+                headcount: 750
+                level: "L6"
+                shifts: 1
+                driver: "human-waymo-safety-validator"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(60.0, 6.0) }
+            }
+
+            *human FleetMaintenanceTechnician {
+                headcount: 1400
+                level: "L4"
+                shifts: 3
+                driver: "human-waymo-fleet-tech"
+                ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(40.0, 4.0) }
+            }
+
+            *human RemoteSafetyOperator {
+                headcount: 850
+                level: "L4"
+                shifts: 3
+                driver: "human-remote-assistance"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(45.0, 2.0), cost: Gamma(35.0, 3.0) }
+            }
+
+            *human AutonomousDrivingSoftwareEng {
+                headcount: 1698
+                level: "L5"
+                shifts: 1
+                driver: "human-waymo-autonomy-swe"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(110.0, 10.0) }
+            }
+
+            *human TvcWaymoDepotAssistant {
+                headcount: 800
+                level: "TVC-L2"
+                shifts: 3
+                driver: "tvc-waymo-depot-assistant"
+                ~dist { latency: LogNormal(1.0, 0.1), pass: Beta(46.0, 1.0), cost: Gamma(18.0, 1.8) }
+            }
+
+            *ai WaymoDriverGen6 {
+                driver: "waymo-driver-gen6"
+                scope: ["workspace/*"]
+                deny_tools: ["treasury:*"]
+                ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(12.0, 1.0) }
+            }
+
+            *machine WaymoDepotCharger {
+                driver: "waymo-depot-robotic-charger"
+                ~dist { latency: LogNormal(0.4, 0.05), pass: Beta(98.0, 0.5), cost: Gamma(8.0, 0.8) }
+            }
+
+            #WaymoRide<HAIL_BOOKED> -> *WaymoDriverGen6
+                spend: $WaymoFleetReserve => 150000
+                when: [
+                    $WaymoFleetReserve >= 1000000000 => #WaymoRide<AUTONOMOUS_EN_ROUTE>
+                ]
+                ok: -> #WaymoRide<AUTONOMOUS_EN_ROUTE>
+                err: ?escalate -> #WaymoRide<REMOTE_INTERVENTION>
+
+            #WaymoRide<AUTONOMOUS_EN_ROUTE> -> #WaymoRide<RIDE_COMPLETED>
+                settle: $AdvertiserGlobalPool => $WaymoFleetReserve(450000)
+                settle: $WaymoFleetReserve => $OtherBetsEscrowPool(100000)
+
+            #WaymoRide<REMOTE_INTERVENTION> -> *RemoteSafetyOperator
+                spend: $WaymoFleetReserve => 300000
+                ok: -> #WaymoRide<RIDE_COMPLETED>
+                err: ?escalate -> #WaymoRide<REMOTE_INTERVENTION>
+        }
+
+        // ---------------------------------------------------------------------
+        // 8b. Verily Life Sciences (1,250 FTEs)
+        // ---------------------------------------------------------------------
+        @holon Verily(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger VerilyBioReserve<USD> { init: 2000000000, floor: 200000000 }
+
+            #entity ClinicalTrial { id: String, biomarker: String }
+            ~fsm #ClinicalTrial: [PROTOCOL_DESIGN -> ENROLLMENT -> FDA_APPROVED | TRIAL_WITHDRAWN] end: [FDA_APPROVED, TRIAL_WITHDRAWN]
+
+            *human VerilyChiefMedicalOfficer {
+                headcount: 1
+                level: "L10"
+                shifts: 1
+                driver: "human-cmo-verily"
+                ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(47.0, 1.0), cost: Gamma(300.0, 30.0) }
+            }
+
+            *human PrincipalInvestigator {
+                headcount: 280
+                level: "L7"
+                shifts: 1
+                driver: "human-clinical-lead"
+                ~dist { latency: LogNormal(4.5, 0.6), pass: Beta(35.0, 3.0), cost: Gamma(400.0, 40.0) }
+            }
+
+            *human BiostatisticianSpecialist {
+                headcount: 220
+                level: "L6"
+                shifts: 1
+                driver: "human-biostatistician"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(120.0, 12.0) }
+            }
+
+            *human BiomedicalSoftwareEngineer {
+                headcount: 749
+                level: "L5"
+                shifts: 1
+                driver: "human-verily-software-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(95.0, 9.0) }
+            }
+
+            *machine VerilyClinicalDataPlatform {
+                driver: "verily-hipaa-gxp-platform"
+                ~dist { latency: LogNormal(0.5, 0.1), pass: Beta(98.0, 0.5), cost: Gamma(20.0, 2.0) }
+            }
+
+            #ClinicalTrial<PROTOCOL_DESIGN> -> *PrincipalInvestigator
+                spend: $VerilyBioReserve => 4000000
+                ok: -> #ClinicalTrial<ENROLLMENT>
+                err: ?escalate -> #ClinicalTrial<TRIAL_WITHDRAWN>
+
+            #ClinicalTrial<ENROLLMENT> -> #ClinicalTrial<FDA_APPROVED>
+                settle: $EnterpriseContractsPool => $VerilyBioReserve(50000000)
+                settle: $VerilyBioReserve => $OtherBetsEscrowPool(15000000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 8c. Wing Aviation (650 FTEs)
+        // ---------------------------------------------------------------------
+        @holon Wing(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger WingDroneOpsPool<USD> { init: 1000000000, floor: 100000000 }
+
+            #entity DroneDelivery { id: String, pkg: String }
+            ~fsm #DroneDelivery: [ORDERED -> AIRBORNE -> WINCH_DELIVERED | ABORTED] end: [WINCH_DELIVERED, ABORTED]
+
+            *human WingFlightOperationsDirector {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-wing-ops-director"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(160.0, 16.0) }
+            }
+
+            *human DroneMaintenanceAvionicsTech {
+                headcount: 240
+                level: "L4"
+                shifts: 2
+                driver: "human-drone-avionics-tech"
+                ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(45.0, 4.0) }
+            }
+
+            *human AvionicsAndAutonomyEngineer {
+                headcount: 409
+                level: "L5"
+                shifts: 1
+                driver: "human-wing-autonomy-swe"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(100.0, 10.0) }
+            }
+
+            *ai WingFleetNavigator {
+                driver: "wing-drone-flight-core"
+                scope: ["workspace/*"]
+                deny_tools: ["treasury:*"]
+                ~dist { latency: LogNormal(0.8, 0.1), pass: Beta(49.0, 1.0), cost: Gamma(5.0, 0.5) }
+            }
+
+            *machine WingDeliveryPad {
+                driver: "wing-automated-tether-pad"
+                ~dist { latency: LogNormal(0.3, 0.05), pass: Beta(98.0, 0.5), cost: Gamma(6.0, 0.6) }
+            }
+
+            #DroneDelivery<ORDERED> -> *WingFleetNavigator
+                spend: $WingDroneOpsPool => 100000
+                ok: -> #DroneDelivery<AIRBORNE>
+                err: ?escalate -> #DroneDelivery<ABORTED>
+
+            #DroneDelivery<AIRBORNE> -> #DroneDelivery<WINCH_DELIVERED>
+                settle: $AdvertiserGlobalPool => $WingDroneOpsPool(250000)
+                settle: $WingDroneOpsPool => $OtherBetsEscrowPool(50000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 8d. Calico Life Sciences (380 FTEs)
+        // ---------------------------------------------------------------------
+        @holon Calico(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger CalicoResearchFund<USD> { init: 1500000000, floor: 150000000 }
+
+            #entity LongevityTarget { id: String, gene: String }
+            ~fsm #LongevityTarget: [SCREENED -> TARGET_VALIDATED | INCONCLUSIVE] end: [TARGET_VALIDATED, INCONCLUSIVE]
+
+            *human CalicoChiefScientist {
+                headcount: 1
+                level: "L10"
+                shifts: 1
+                driver: "human-calico-chief-scientist"
+                ~dist { latency: LogNormal(3.0, 0.5), pass: Beta(47.0, 1.0), cost: Gamma(280.0, 25.0) }
+            }
+
+            *human CellularBiologist {
+                headcount: 190
+                level: "L6"
+                shifts: 1
+                driver: "human-cellular-biologist"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(46.0, 1.0), cost: Gamma(110.0, 10.0) }
+            }
+
+            *human AbbVieAllianceManager {
+                headcount: 15
+                level: "L7"
+                shifts: 1
+                driver: "human-abbvie-alliance-manager"
+                ~dist { latency: LogNormal(2.8, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(150.0, 15.0) }
+            }
+
+            *human GenomicBioinformaticsScientist {
+                headcount: 174
+                level: "L5"
+                shifts: 1
+                driver: "human-genomic-bioinformatics"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(100.0, 10.0) }
+            }
+
+            *machine GenomicSequencer {
+                driver: "illumina-sequencing-cluster"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(30.0, 2.0), cost: Gamma(150.0, 15.0) }
+            }
+
+            #LongevityTarget<SCREENED> -> *GenomicSequencer
+                spend: $CalicoResearchFund => 1200000
+                ok: -> #LongevityTarget<TARGET_VALIDATED>
+                err: ?escalate -> #LongevityTarget<INCONCLUSIVE>
+        }
+
+        // ---------------------------------------------------------------------
+        // 8e. X Development (The Moonshot Factory) (420 FTEs)
+        // ---------------------------------------------------------------------
+        @holon XMoonshotFactory(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger XIncubationPool<USD> { init: 2000000000, floor: 200000000 }
+
+            #entity MoonshotIdea { id: String, codename: String }
+            ~fsm #MoonshotIdea: [IDEATION -> PROTOTYPE_BUILT -> SPIN_OUT_GRADUATED | SHELVED] end: [SPIN_OUT_GRADUATED, SHELVED]
+
+            *human AstroTellerCaptain {
+                headcount: 1
+                level: "L10"
+                shifts: 1
+                driver: "human-astro-teller-captain"
+                ~dist { latency: LogNormal(3.5, 0.5), pass: Beta(25.0, 3.0), cost: Gamma(250.0, 25.0) }
+            }
+
+            *human RapidPrototyper {
+                headcount: 150
+                level: "L5"
+                shifts: 1
+                driver: "human-rapid-prototyper"
+                ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(45.0, 1.0), cost: Gamma(90.0, 9.0) }
+            }
+
+            *human MoonshotIncubationEngineer {
+                headcount: 240
+                level: "L5"
+                shifts: 1
+                driver: "human-moonshot-incubation-swe"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(46.0, 1.0), cost: Gamma(95.0, 9.0) }
+            }
+
+            *human MoonshotGraduationBoard {
+                headcount: 29
+                level: "L8"
+                shifts: 1
+                driver: "human-moonshot-graduation-board"
+                ~dist { latency: LogNormal(3.0, 0.4), pass: Beta(35.0, 2.0), cost: Gamma(180.0, 18.0) }
+            }
+
+            #MoonshotIdea<IDEATION> -> *AstroTellerCaptain
+                spend: $XIncubationPool => 3000000
+                ok: -> #MoonshotIdea<PROTOTYPE_BUILT>
+                err: ?escalate -> #MoonshotIdea<SHELVED>
+
+            #MoonshotIdea<PROTOTYPE_BUILT> -> #MoonshotIdea<SPIN_OUT_GRADUATED>
+                settle: $ConglomerateCapitalReserve => $XIncubationPool(10000000)
+                settle: $XIncubationPool => $OtherBetsEscrowPool(5000000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 8f. Intrinsic (Industrial Robotics) (230 FTEs)
+        // ---------------------------------------------------------------------
+        @holon Intrinsic(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger IntrinsicRoboticsFund<USD> { init: 1500000000, floor: 150000000 }
+
+            #entity RoboticWorkcell { id: String, cell_id: String }
+            ~fsm #RoboticWorkcell: [WORKCELL_SPECIFIED -> SIMULATION_SOLVED -> FACTORY_COMMISSIONED | KINEMATIC_COLLISION] end: [KINEMATIC_COLLISION]
+
+            *human IntrinsicCEO {
+                headcount: 1
+                level: "L10"
+                shifts: 1
+                driver: "human-intrinsic-ceo"
+                ~dist { latency: LogNormal(2.8, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(200.0, 20.0) }
+            }
+
+            *human RoboticsSimulationEngineer {
+                headcount: 120
+                level: "L5"
+                shifts: 1
+                driver: "human-robotics-simulation-swe"
+                ~dist { latency: LogNormal(2.2, 0.3), pass: Beta(47.0, 1.0), cost: Gamma(100.0, 10.0) }
+            }
+
+            *human FactoryIntegrationLead {
+                headcount: 109
+                level: "L6"
+                shifts: 1
+                driver: "human-factory-integration-lead"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(46.0, 1.0), cost: Gamma(120.0, 12.0) }
+            }
+
+            *machine FlowstateRobotController {
+                driver: "flowstate-realtime-robot-arm"
+                ~dist { latency: LogNormal(0.1, 0.02), pass: Beta(98.0, 0.5), cost: Gamma(10.0, 1.0) }
+            }
+
+            #RoboticWorkcell<WORKCELL_SPECIFIED> -> *RoboticsSimulationEngineer
+                spend: $IntrinsicRoboticsFund => 500000
+                ok: -> #RoboticWorkcell<SIMULATION_SOLVED>
+                err: ?escalate -> #RoboticWorkcell<KINEMATIC_COLLISION>
+
+            #RoboticWorkcell<SIMULATION_SOLVED> -> *FlowstateRobotController
+                spend: $IntrinsicRoboticsFund => 800000
+                ok: -> #RoboticWorkcell<FACTORY_COMMISSIONED>
+                err: ?escalate -> #RoboticWorkcell<KINEMATIC_COLLISION>
+
+            #RoboticWorkcell<FACTORY_COMMISSIONED> -> #RoboticWorkcell<WORKCELL_SPECIFIED>
+                settle: $EnterpriseContractsPool => $IntrinsicRoboticsFund(20000000)
+                settle: $IntrinsicRoboticsFund => $OtherBetsEscrowPool(4000000)
+        }
+
+        // ---------------------------------------------------------------------
+        // 8g. GFiber (Google Fiber) (150 FTEs + 200 TVCs)
+        // ---------------------------------------------------------------------
+        @holon GFiber(
+            in:  [#CapitalReallocation<AUDITED>],
+            out: [#CapitalReallocation<AUDITED>]
+        ) {
+            $ledger GFiberNetworkFund<USD> { init: 2000000000, floor: 200000000 }
+
+            #entity FiberPremiseInstall { id: String, address: String @pii }
+            ~fsm #FiberPremiseInstall: [PERMIT_APPROVED -> FIBER_SPLICED -> GIGABIT_ONLINE | ROUTE_BLOCKED] end: [ROUTE_BLOCKED]
+
+            *human GFiberGeneralManager {
+                headcount: 1
+                level: "L9"
+                shifts: 1
+                driver: "human-gfiber-gm"
+                ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(160.0, 16.0) }
+            }
+
+            *human FiberOpticSplicer {
+                headcount: 70
+                level: "L4"
+                shifts: 2
+                driver: "human-fiber-optic-splicer"
+                ~dist { latency: LogNormal(1.8, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(50.0, 5.0) }
+            }
+
+            *human NetworkOperationsEngineer {
+                headcount: 79
+                level: "L5"
+                shifts: 3
+                driver: "human-noc-network-eng"
+                ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(75.0, 7.0) }
+            }
+
+            *human TvcFiberConstructionWorker {
+                headcount: 200
+                level: "TVC-L1"
+                shifts: 1
+                driver: "tvc-fiber-construction-worker"
+                ~dist { latency: LogNormal(1.2, 0.2), pass: Beta(46.0, 1.0), cost: Gamma(22.0, 2.2) }
+            }
+
+            *machine OltBroadbandGateway {
+                driver: "gfiber-10g-olt-chassis"
+                ~dist { latency: LogNormal(0.2, 0.04), pass: Beta(99.0, 0.5), cost: Gamma(8.0, 0.8) }
+            }
+
+            #FiberPremiseInstall<PERMIT_APPROVED> -> *FiberOpticSplicer
+                spend: $GFiberNetworkFund => 1200000
+                ok: -> #FiberPremiseInstall<FIBER_SPLICED>
+                err: ?escalate -> #FiberPremiseInstall<ROUTE_BLOCKED>
+
+            #FiberPremiseInstall<FIBER_SPLICED> -> *OltBroadbandGateway
+                spend: $GFiberNetworkFund => 300000
+                ok: -> #FiberPremiseInstall<GIGABIT_ONLINE>
+                err: ?escalate -> #FiberPremiseInstall<ROUTE_BLOCKED>
+
+            #FiberPremiseInstall<GIGABIT_ONLINE> -> #FiberPremiseInstall<PERMIT_APPROVED>
+                settle: $ConsumerPaymentsPool => $GFiberNetworkFund(1500000)
+                settle: $GFiberNetworkFund => $OtherBetsEscrowPool(250000)
+        }
+    }
+
+    // =========================================================================
+    // 9. SUBSIDIARY 5: ALPHABET VENTURES, GROWTH & M&A (300 FTEs)
+    // =========================================================================
+    @holon AlphabetVentures(
+        in:  [#CapitalReallocation<AUDITED>],
+        out: [#CapitalReallocation<AUDITED>]
+    ) {
+        $ledger VenturesFund<USD> { init: 10000000000, floor: 1000000000 }
+        $ledger CorpDevAcquisitionEscrow<USD> { init: 15000000000, floor: 1500000000 }
+
+        *human GvManagingPartner {
+            headcount: 15
+            level: "L10"
+            shifts: 1
+            driver: "human-gv-partner"
+            ~dist { latency: LogNormal(4.0, 0.5), pass: Beta(35.0, 2.0), cost: Gamma(200.0, 20.0) }
+        }
+
+        *human GvInvestmentAssociate {
+            headcount: 85
+            level: "L5"
+            shifts: 1
+            driver: "human-investment-associate"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(70.0, 7.0) }
+        }
+
+        *human CapitalGGeneralPartner {
+            headcount: 12
+            level: "L10"
+            shifts: 1
+            driver: "human-capitalg-gp"
+            ~dist { latency: LogNormal(3.8, 0.5), pass: Beta(38.0, 2.0), cost: Gamma(220.0, 22.0) }
+        }
+
+        *human CapitalGOperatingPartner {
+            headcount: 68
+            level: "L8"
+            shifts: 1
+            driver: "human-capitalg-operating-partner"
+            ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(47.0, 1.0), cost: Gamma(150.0, 15.0) }
+        }
+
+        *human GradientGeneralPartner {
+            headcount: 35
+            level: "L10"
+            shifts: 1
+            driver: "human-gradient-ai-partner"
+            ~dist { latency: LogNormal(3.5, 0.5), pass: Beta(36.0, 2.0), cost: Gamma(180.0, 18.0) }
+        }
+
+        *human CorpDevManagingDirector {
+            headcount: 85
+            level: "L9"
+            shifts: 1
+            driver: "human-corpdev-m-and-a-md"
+            ~dist { latency: LogNormal(4.2, 0.6), pass: Beta(30.0, 2.0), cost: Gamma(350.0, 35.0) }
+        }
+
+        #VentureInvestment<DEAL_SOURCED> -> *GvInvestmentAssociate
+            spend: $VenturesFund => 2000000
+            ok: -> #VentureInvestment<DUE_DILIGENCE>
+            err: ?escalate -> #VentureInvestment<WRITTEN_OFF>
+
+        #VentureInvestment<DUE_DILIGENCE> -> *GvManagingPartner
+            spend: $VenturesFund => 18000000
+            ok: -> #VentureInvestment<EQUITY_HELD>
+            err: ?escalate -> #VentureInvestment<WRITTEN_OFF>
+
+        #VentureInvestment<EQUITY_HELD> -> #VentureInvestment<LIQUIDITY_EXIT>
+            settle: $EnterpriseContractsPool => $VenturesFund(30000000)
+            settle: $VenturesFund => $AlphabetTreasury(60000000)
+
+        #GrowthEquityDeal<SERIES_C_SOURCED> -> *CapitalGGeneralPartner
+            spend: $VenturesFund => 15000000
+            ok: -> #GrowthEquityDeal<GROWTH_AUDITED>
+            err: ?escalate -> #GrowthEquityDeal<PASSED>
+
+        #GrowthEquityDeal<GROWTH_AUDITED> -> #GrowthEquityDeal<EQUITY_CLOSED>
+            settle: $EnterpriseContractsPool => $VenturesFund(45000000)
+
+        #CorporateAcquisition<TARGET_IDENTIFIED> -> *CorpDevManagingDirector
+            spend: $CorpDevAcquisitionEscrow => 25000000
+            when: [
+                $CorpDevAcquisitionEscrow >= 5000000000 => #CorporateAcquisition<ANTITRUST_REVIEWED>
+            ]
+            ok: -> #CorporateAcquisition<ANTITRUST_REVIEWED>
+            err: ?escalate -> #CorporateAcquisition<BLOCKED_BY_FTC>
+
+        #CorporateAcquisition<ANTITRUST_REVIEWED> -> #CorporateAcquisition<INTEGRATED>
+            settle: $ConglomerateCapitalReserve => $CorpDevAcquisitionEscrow(30000000)
+    }
+
+    // =========================================================================
+    // 10. PLANETARY PHYSICAL REAL ESTATE, DATA CENTER CLEANROOMS & FACILITIES
+    // (1,300 FTEs + 23,000 TVCs = 24,300 Physical Operations Workforce)
+    // =========================================================================
+    @holon PhysicalFacilitiesAndRealEstate(
+        in:  [#FacilityAlert<STANDBY>, #PhysicalSecurityAccess<BADGE_PRESENTED>, #CleanroomSanitation<DIRTY>],
+        out: [#FacilityAlert<RESOLVED>, #PhysicalSecurityAccess<CLEARED_FOR_ENTRY>, #CleanroomSanitation<STERILE>]
+    ) {
+        $ledger FacilitiesOperatingCash<USD> { init: 12000000000, floor: 1000000000, burn_rate_daily: 32000000, role: operating }
+
+        !constitution FacilitiesLifeSafetyCharter {
+            invariant: $FacilitiesOperatingCash >= 1000000000
+            audit_sep: *ExecutiveFacilitiesDirector.driver != *EnvironmentalHealthSafetyOfficer.driver
+        }
+
+        *human ExecutiveFacilitiesDirector {
+            headcount: 1
+            wage_daily: 1200
+            level: "L9"
+            shifts: 1
+            driver: "human-executive-facilities-director"
+            ~dist { latency: LogNormal(2.5, 0.4), pass: Beta(48.0, 1.0), cost: Gamma(200.0, 20.0) }
+        }
+
+        *human RealEstateProjectManager {
+            headcount: 849
+            wage_daily: 550
+            level: "L6"
+            shifts: 1
+            driver: "human-real-estate-project-manager"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(100.0, 10.0) }
+        }
+
+        *human EnvironmentalHealthSafetyOfficer {
+            headcount: 450
+            wage_daily: 500
+            level: "L5"
+            shifts: 1
+            driver: "human-ehs-safety-officer"
+            ~dist { latency: LogNormal(1.8, 0.3), pass: Beta(49.0, 0.5), cost: Gamma(80.0, 8.0) }
+        }
+
+        *human TvcCleanroomJanitor {
+            headcount: 6500
+            wage_daily: 220
+            level: "TVC-L1"
+            shifts: 3
+            driver: "tvc-cleanroom-custodial-janitor"
+            ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(40.0, 4.0) }
+        }
+
+        *human TvcCampusSecurityGuard {
+            headcount: 5500
+            wage_daily: 200
+            level: "TVC-L2"
+            shifts: 3
+            driver: "tvc-campus-security-officer"
+            ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(49.0, 0.5), cost: Gamma(35.0, 3.5) }
+        }
+
+        *human TvcHvacMechanicalTechnician {
+            headcount: 3500
+            wage_daily: 320
+            level: "TVC-L3"
+            shifts: 3
+            driver: "tvc-hvac-mechanical-technician"
+            ~dist { latency: LogNormal(1.6, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(60.0, 6.0) }
+        }
+
+        *human TvcCulinaryFoodService {
+            headcount: 7500
+            wage_daily: 180
+            level: "TVC-L1"
+            shifts: 2
+            driver: "tvc-culinary-food-service"
+            ~dist { latency: LogNormal(1.2, 0.2), pass: Beta(47.0, 1.0), cost: Gamma(30.0, 3.0) }
+        }
+
+        *machine BmsTelemetryMonitor {
+            driver: "bms-building-management-telemetry"
+            ~dist { latency: LogNormal(0.1, 0.02), pass: Beta(99.0, 0.2), cost: Gamma(2.0, 0.2) }
+        }
+
+        #CleanroomSanitation<DIRTY> -> *TvcCleanroomJanitor
+            spend: $FacilitiesOperatingCash => 150000
+            ok: -> #CleanroomSanitation<STERILE>
+            err: ?escalate -> #CleanroomSanitation<CONTAMINATED>
+
+        #PhysicalSecurityAccess<BADGE_PRESENTED> -> *TvcCampusSecurityGuard
+            spend: $FacilitiesOperatingCash => 50000
+            ok: -> #PhysicalSecurityAccess<CLEARED_FOR_ENTRY>
+            err: ?escalate -> #PhysicalSecurityAccess<ACCESS_DENIED>
+
+        #FacilityAlert<STANDBY> -> *BmsTelemetryMonitor
+            spend: $FacilitiesOperatingCash => 20000
+            ok: -> #FacilityAlert<ACTIVE>
+            err: ?escalate -> #FacilityAlert<STANDBY>
+
+        #FacilityAlert<ACTIVE> -> *TvcHvacMechanicalTechnician
+            spend: $FacilitiesOperatingCash => 400000
+            ok: -> #FacilityAlert<RESOLVED>
+            err: ?escalate -> #FacilityAlert<ACTIVE>
+    }
+
+    // =========================================================================
+    // 11. PLANETARY INFRASTRUCTURE, MONOREPO & SRE AUTO-HEALING PLANE
+    // =========================================================================
+    @holon GlobalReliabilityPod(
+        in:  [#PlatformIncident<STANDBY>],
+        out: [#PlatformIncident<RESOLVED>]
+    ) {
+        $ledger GlobalInfrastructureBudget<USD> { init: 8000000000, floor: 800000000 }
+
+        *human CritiqueCodeReviewer {
+            headcount: 500
+            level: "L5"
+            shifts: 1
+            driver: "human-critique-peer-reviewer"
+            ~dist { latency: LogNormal(2.0, 0.3), pass: Beta(48.0, 1.0), cost: Gamma(50.0, 5.0) }
+        }
+
+        *human GlobalIncidentCommander {
+            headcount: 50
+            level: "L7"
+            shifts: 3
+            driver: "human-sre-incident-commander"
+            ~dist { latency: LogNormal(1.5, 0.2), pass: Beta(48.0, 1.0), cost: Gamma(90.0, 9.0) }
+        }
+
+        *ai BorgClusterHealer {
+            driver: "borg-auto-healer"
+            scope: ["workspace/*"]
+            deny_tools: ["treasury:*"]
+            ~dist { latency: LogNormal(0.5, 0.1), pass: Beta(25.0, 1.0), cost: Gamma(30.0, 3.0) }
+        }
+
+        *machine KokoroContinuousIntegration {
+            driver: "kokoro-ci-test-farm"
+            ~dist { latency: LogNormal(0.8, 0.1), pass: Beta(45.0, 1.0), cost: Gamma(15.0, 1.5) }
+        }
+
+        *machine PiperMonorepoVCS {
+            driver: "piper-version-control"
+            ~dist { latency: LogNormal(0.2, 0.04), pass: Beta(99.0, 0.5), cost: Gamma(5.0, 0.5) }
+        }
+
+        *machine TitanSecurityModule {
+            driver: "titan-hsm-cryptographic-root"
+            ~dist { latency: LogNormal(0.1, 0.02), pass: Beta(99.9, 0.1), cost: Gamma(2.0, 0.2) }
+        }
+
+        *machine ColossusStorageFabric {
+            driver: "colossus-distributed-filesystem"
+            ~dist { latency: LogNormal(0.2, 0.03), pass: Beta(99.5, 0.5), cost: Gamma(10.0, 1.0) }
+        }
+
+        #SoftwareChangeList<CL_AUTHORED> -> *KokoroContinuousIntegration
+            spend: $GlobalInfrastructureBudget => 100000
+            ok: -> #SoftwareChangeList<KOKORO_TESTED>
+            err: ?escalate -> #SoftwareChangeList<BUILD_BROKEN>
+
+        #SoftwareChangeList<KOKORO_TESTED> -> *CritiqueCodeReviewer
+            spend: $GlobalInfrastructureBudget => 200000
+            when: [
+                $GlobalInfrastructureBudget >= 1000000000 => #SoftwareChangeList<CRITIQUE_APPROVED>
+            ]
+            ok: -> #SoftwareChangeList<CRITIQUE_APPROVED>
+            err: ?escalate -> #SoftwareChangeList<BUILD_BROKEN>
+
+        #SoftwareChangeList<CRITIQUE_APPROVED> -> *PiperMonorepoVCS
+            spend: $GlobalInfrastructureBudget => 50000
+            ok: -> #SoftwareChangeList<TRUNK_MERGED>
+            err: ?escalate -> #SoftwareChangeList<BUILD_BROKEN>
+
+        #PlatformIncident<STANDBY> -> *GlobalIncidentCommander
+            spend: $GlobalInfrastructureBudget => 100000
+            ok: -> #PlatformIncident<ACTIVE>
+            err: ?escalate -> #PlatformIncident<STANDBY>
+
+        #PlatformIncident<ACTIVE> -> *BorgClusterHealer
+            spend: $GlobalInfrastructureBudget => 500000
+            ok: -> #PlatformIncident<RESOLVED>
+            err: ?escalate -> #PlatformIncident<ACTIVE>
+    }
+
+    // =========================================================================
+    // 11. MAP-ELITES CONGLOMERATE EVOLUTION SPECIFICATION
+    // =========================================================================
+    ^mutate AlphabetGlobalEvolution [MAP_Elites] {
+        schedule_sec: 3600
+        sim_runs: 100
+        min_pareto_gain_pct: 2.0
+        targets: [^controller.ConglomerateCapitalPID, ^register.reg_conglomerate_dividend_rate]
+        forbids: [!constitution.AlphabetHoldingBylaws, !constitution.GoogleServicesCharter, !constitution.CloudSlaGuarantee, !constitution.FrontierSafetyFramework, !constitution.WaymoSafetyStandard, !constitution.FacilitiesLifeSafetyCharter, $ledger.AlphabetTreasury]
+        shocks: ["antitrust_scrutiny", "ad_market_slump", "datacenter_outage"]
+    }
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    #TerminationWorkflow<INITIATED> -> *GlobalPeopleOpsStaff
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

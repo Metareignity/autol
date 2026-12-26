@@ -1,0 +1,47 @@
+    // Internal economy (Foundation Phase 6): the first live niche. Core patches compete on kept
+    // work (verify gates pass), cost and latency. Today's seat is the incumbent; the bench seats
+    // run on other drivers, so the mutation engine can propose them as challengers
+    // (swap_actor) once the archive has evidence. Distributions are priors, replaced by
+    // measurements.
+    *ai autol_core_maintainer_codex {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        level: "KernelMaintainer"
+        team: "Self-Evolution"
+        reports_to: *security_officer
+        scope: ["crates/*", "docs/*", "README.md", "Cargo.toml", "Cargo.lock"]
+        contract: "Patches AutoL runtime defects inside isolated worktrees (challenger seat)."
+        skills: ["rust_systems", "git_worktrees"]
+        workspace: "target/workspaces_1k/autol_core_codex"
+        persistence: durable
+        allow_tools: ["git:worktree", "cargo:check", "cargo:test", "mcp:verify_worktree_branch"]
+        deny_tools: ["treasury:*", "git:push_main", "coolify:prod_deploy"]
+        spend_cap: $ApiComputeBudget => 30
+        driver: "codex"
+        ~dist { latency: LogNormal(1.2, 0.2), pass: Beta(9.0, 1.0), cost: Gamma(1.2, 0.4) }
+    }
+    *ai autol_core_maintainer_agy {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        level: "KernelMaintainer"
+        team: "Self-Evolution"
+        reports_to: *security_officer
+        scope: ["crates/*", "docs/*", "README.md", "Cargo.toml", "Cargo.lock"]
+        contract: "Patches AutoL runtime defects inside isolated worktrees (challenger seat)."
+        skills: ["rust_systems", "git_worktrees"]
+        workspace: "target/workspaces_1k/autol_core_agy"
+        persistence: durable
+        allow_tools: ["git:worktree", "cargo:check", "cargo:test", "mcp:verify_worktree_branch"]
+        deny_tools: ["treasury:*", "git:push_main", "coolify:prod_deploy"]
+        spend_cap: $ApiComputeBudget => 30
+        driver: "agy"
+        ~dist { latency: LogNormal(1.2, 0.2), pass: Beta(8.5, 1.5), cost: Gamma(1.0, 0.3) }
+    }
+    @niche CorePatch on #AutoLCodeModification<REPORTED> {
+        objectives: [maximize pass_rate, minimize cost, minimize latency]
+        capacity: 3
+        runway: 14 days
+        variant incumbent: *autol_core_maintainer weight 1
+    }

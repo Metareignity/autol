@@ -1,0 +1,205 @@
+@enterprise AutoLEnterprise {
+    $ledger Treasury<USD> { init: 750000, floor: 50000, burn_rate_daily: 1500, role: operating }
+    $ledger ComputeBudget<USD> { init: 75000, floor: 3000 }
+    $ledger FounderAllowance<USD> { init: 15000, floor: 0 }
+
+    #entity CompilerFeature { id: string, priority: int }
+    ~fsm #CompilerFeature: [BACKLOG -> PARSED -> TYPE_CHECKED -> FORMAL_VERIFIED -> RELEASED] end: [RELEASED]
+
+    #entity InfrastructureDeployment { id: string }
+    ~fsm #InfrastructureDeployment: [DORMANT -> PREVIEW_STAGED -> AUDITED -> PROD_LIVE] end: [PROD_LIVE]
+
+    #entity FounderGovernance { id: string, sla_hours: int }
+    ~fsm #FounderGovernance: [ASSIGNED -> RATIFIED -> BREACHED] end: [RATIFIED]
+
+    #entity HRCompliance { id: string, severity: int }
+    ~fsm #HRCompliance: [OPEN -> INVESTIGATING -> SANCTIONED -> DISMISSED] end: [OPEN]
+
+    !constitution AutoLSovereignty {
+        invariant: $Treasury >= 50000
+        audit_sep: *compiler_lead.driver != *security_verifier.driver
+    }
+
+    // ==========================================
+    // SOVEREIGN HUMAN FOUNDER (IN CHAINS)
+    // ==========================================
+    *human founder {
+        headcount: 1
+        shifts: 1
+        wage_daily: 300
+        level: "FounderSteward"
+        workspace: "target/workspaces/founder"
+        persistence: durable
+        allow_tools: ["passkey:sign", "gitea:mcp:review_pr", "coolify:mcp:view_metrics"]
+        deny_tools: ["treasury:direct_withdraw", "coolify:mcp:db_drop", "gitea:mcp:bypass_branch_guard"]
+        spend_cap: $FounderAllowance => 5000
+        driver: "human"
+        ~dist {
+            latency: LogNormal(2.0, 0.5),
+            pass: Beta(9.0, 1.0),
+            cost: Gamma(5.0, 1.0)
+        }
+    }
+
+    // ==========================================
+    // AUTONOMOUS AI ACTORS & FLEET
+    // ==========================================
+    *ai compiler_lead {
+        headcount: 4
+        shifts: 3
+        wage_daily: 400
+        level: "PrincipalArchitect"
+        workspace: "target/workspaces/compiler_lead"
+        persistence: durable
+        allow_tools: ["gitea:mcp:*", "cargo:*", "filesystem:*"]
+        deny_tools: ["coolify:mcp:prod_deploy", "treasury:withdraw"]
+        spend_cap: $Treasury => 30000
+        accounts: ["agy_prod_01", "agy_prod_02", "deepseek_sub_01"]
+        driver: "agy"
+        ~dist {
+            latency: LogNormal(1.2, 0.3),
+            pass: Beta(9.7, 0.3),
+            cost: Gamma(10.0, 1.0)
+        }
+    }
+
+    *ai security_verifier {
+        headcount: 2
+        shifts: 3
+        wage_daily: 450
+        level: "FormalVerificationLead"
+        workspace: "target/workspaces/security_verifier"
+        persistence: durable
+        allow_tools: ["proof:verify", "gitea:mcp:read", "coolify:mcp:inspect_logs"]
+        deny_tools: ["gitea:mcp:push", "treasury:spend"]
+        spend_cap: $Treasury => 20000
+        accounts: ["claude_corp_01", "codex_team_01"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(1.5, 0.3),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(8.0, 1.0)
+        }
+    }
+
+    *ai hr_director {
+        headcount: 1
+        shifts: 3
+        wage_daily: 50
+        level: "GovernanceOfficer"
+        workspace: "target/workspaces/hr_governance"
+        persistence: durable
+        allow_tools: ["constitution:query", "governance:slash_allowance", "audit:report"]
+        deny_tools: ["git:push", "compiler:*"]
+        spend_cap: $Treasury => 2500
+        accounts: ["codex_team_01"]
+        driver: "codex"
+        ~dist {
+            latency: LogNormal(1.0, 0.2),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(2.0, 0.5)
+        }
+    }
+
+    *machine devops_fabric {
+        headcount: 2
+        shifts: 3
+        wage_daily: 25
+        level: "InfrastructureFabric"
+        workspace: "target/workspaces/devops"
+        persistence: durable
+        allow_tools: ["coolify:mcp:*", "gitea:mcp:admin_*", "docker:*"]
+        deny_tools: ["treasury:*"]
+        driver: "machine"
+        ~dist {
+            latency: LogNormal(0.5, 0.1),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(1.0, 0.1)
+        }
+    }
+
+    // ==========================================
+    // GENESIS BOOTSTRAP (FIRST HUMAN TURN)
+    // ==========================================
+    #InfrastructureDeployment<DORMANT> -> *founder
+        spend: $FounderAllowance => 100
+        ok: -> #InfrastructureDeployment<PREVIEW_STAGED>
+        err: ?escalate -> #InfrastructureDeployment<DORMANT>
+
+    #InfrastructureDeployment<PREVIEW_STAGED> -> *devops_fabric
+        spend: $ComputeBudget => 50
+        ok: -> #InfrastructureDeployment<AUDITED>
+        err: ?escalate -> #InfrastructureDeployment<DORMANT>
+
+    #InfrastructureDeployment<AUDITED> -> *security_verifier
+        guard: !constitution.AutoLSovereignty
+        ok: -> #InfrastructureDeployment<PROD_LIVE>
+        err: ?escalate -> #InfrastructureDeployment<PREVIEW_STAGED>
+
+    // ==========================================
+    // COMPILER KERNEL FEATURE EVOLUTION CYCLE
+    // ==========================================
+    #CompilerFeature<BACKLOG> -> *compiler_lead
+        spend: $Treasury => 300
+        ok: -> #CompilerFeature<PARSED>
+        err: ?escalate -> #CompilerFeature<BACKLOG>
+
+    #CompilerFeature<PARSED> -> *compiler_lead
+        spend: $Treasury => 500
+        ok: -> #CompilerFeature<TYPE_CHECKED>
+        err: ?escalate -> #CompilerFeature<PARSED>
+
+    #CompilerFeature<TYPE_CHECKED> -> *security_verifier
+        guard: !constitution.AutoLSovereignty
+        ok: -> #CompilerFeature<FORMAL_VERIFIED>
+        err: ?escalate -> #CompilerFeature<PARSED>
+
+    #CompilerFeature<FORMAL_VERIFIED> -> *devops_fabric
+        settle_net: $Treasury => $ComputeBudget (250)
+        ok: -> #CompilerFeature<RELEASED>
+        err: ?escalate -> #CompilerFeature<TYPE_CHECKED>
+
+    // ==========================================
+    // FOUNDER IN CHAINS: SLA & HR ENFORCEMENT
+    // ==========================================
+    #FounderGovernance<ASSIGNED> -> *founder
+        inhibited_by: #HRCompliance<INVESTIGATING>
+        spend: $FounderAllowance => 50
+        ok: -> #FounderGovernance<RATIFIED>
+        err: ?escalate -> #FounderGovernance<BREACHED>
+
+    // SLA breach directly triggers HR investigation
+    #FounderGovernance<BREACHED> -> *hr_director
+        ok: -> #HRCompliance<INVESTIGATING>
+        err: ?escalate -> #HRCompliance<OPEN>
+
+    // HR director applies corporate bylaws
+    #HRCompliance<INVESTIGATING> -> *hr_director
+        when: [
+            $FounderAllowance > 5000 => #HRCompliance<SANCTIONED>,
+            $FounderAllowance <= 5000 => #HRCompliance<DISMISSED>
+        ]
+        ok: -> #HRCompliance<SANCTIONED>
+        err: ?escalate -> #HRCompliance<DISMISSED>
+
+    // Penalties slash the founder's allowance back to the treasury
+    #HRCompliance<SANCTIONED> -> #InfrastructureDeployment<DORMANT>
+        settle_net: $FounderAllowance => $Treasury (5000)
+
+    #HRCompliance<DISMISSED> -> #InfrastructureDeployment<PROD_LIVE>
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    *human offboarding_steward {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        driver: "human"
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(1.0, 0.2) }
+    }
+    #TerminationWorkflow<INITIATED> -> *offboarding_steward
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

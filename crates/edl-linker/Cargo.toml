@@ -1,0 +1,22 @@
+[package]
+name = "edl-linker"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+edl-ast = { path = "../edl-ast" }
+edl-ir = { path = "../edl-ir" }
+ed25519-dalek = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+edl-checker = { path = "../edl-checker" }
+edl-parser = { path = "../edl-parser" }
+
+[lints]
+workspace = true
+

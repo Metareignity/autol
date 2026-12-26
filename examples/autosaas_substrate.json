@@ -1,0 +1,186 @@
+{
+  "name": "autosaas_corp_substrate",
+  "enterprise": "AutoSaasCorp",
+  "environment": "production",
+  "sensors": [
+    {
+      "name": "gitea_feature_issue",
+      "route": "/api/v1/ingress/gitea/issues",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "GITEA_WEBHOOK_SECRET",
+      "on_event": "issues.opened",
+      "inject_token": "#ProductFeature<BACKLOG>",
+      "description": "Inbound Gitea issue creates a ProductFeature token in BACKLOG"
+    },
+    {
+      "name": "inbound_lead_sensor",
+      "route": "/api/v1/ingress/marketing/lead",
+      "auth_kind": "bearer",
+      "secret_env": "MARKETING_WEBHOOK_SECRET",
+      "on_event": "lead.discovered",
+      "inject_token": "#InboundLead<DISCOVERED>",
+      "description": "New inbound website visitor signup creates an InboundLead token"
+    },
+    {
+      "name": "chatwoot_support_sensor",
+      "route": "/api/v1/ingress/support/ticket",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "CHATWOOT_WEBHOOK_SECRET",
+      "on_event": "ticket.created",
+      "inject_token": "#SupportTicket<NEW>",
+      "description": "Customer support inquiry creates a SupportTicket token"
+    },
+    {
+      "name": "datadog_sre_incident_sensor",
+      "route": "/api/v1/ingress/sre/alert",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "KEEP_ALERT_SECRET",
+      "on_event": "alert.firing",
+      "inject_token": "#CloudIncident<DETECTED>",
+      "description": "High latency or infrastructure incident creates a CloudIncident token"
+    },
+    {
+      "name": "lago_metered_billing_sensor",
+      "route": "/api/v1/ingress/billing/usage",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "LAGO_WEBHOOK_SECRET",
+      "on_event": "invoice.generated",
+      "inject_token": "#SubscriptionInvoice<METERED>",
+      "description": "Usage metering creates a SubscriptionInvoice token"
+    },
+    {
+      "name": "coolify_preview_sensor",
+      "route": "/api/v1/ingress/coolify",
+      "auth_kind": "bearer",
+      "secret_env": "COOLIFY_WEBHOOK_SECRET",
+      "on_event": "deployment.finished",
+      "inject_token": "#ProductFeature<PREVIEW_DEPLOYED>",
+      "description": "Coolify container deployment completion advances to preview verification"
+    }
+  ],
+  "actuators": [
+    {
+      "name": "coolify_preview_deployer",
+      "on_transition": "t_deploy_preview",
+      "endpoint": "http://coolify.internal:8000/api/v1/deploy",
+      "method": "POST",
+      "auth_token_env": "COOLIFY_API_TOKEN",
+      "timeout_ms": 10000,
+      "body_template": {
+        "app_uuid": "app_autosaas_prod",
+        "force_rebuild": true
+      }
+    },
+    {
+      "name": "gitea_pr_merger",
+      "on_transition": "t_merge_prod",
+      "endpoint": "http://gitea.internal:3000/api/v1/repos/autosaas/core/pulls/merge",
+      "method": "POST",
+      "auth_token_env": "GITEA_ADMIN_TOKEN",
+      "timeout_ms": 5000,
+      "body_template": {
+        "Do": "squash"
+      }
+    }
+  ],
+  "agents": [
+    {
+      "actor": "product_manager",
+      "driver": "claude",
+      "model": "claude-3-7-sonnet",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "staff_architect",
+      "driver": "agy",
+      "model": "gemini-2.5-pro",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "senior_dev",
+      "driver": "agy",
+      "model": "gemini-2.5-pro",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "mid_dev",
+      "driver": "deepseek",
+      "model": "deepseek-coder",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "junior_dev",
+      "driver": "deepseek",
+      "model": "deepseek-coder",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "qa_engineer",
+      "driver": "codex",
+      "model": "o3-mini",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "devops_fabric",
+      "driver": "machine",
+      "model": null,
+      "mcp_servers": ["coolify-mcp", "gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "security_officer",
+      "driver": "codex",
+      "model": "o3-mini",
+      "mcp_servers": ["gitea-mcp", "proof-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "growth_marketer",
+      "driver": "gemini",
+      "model": "gemini-2.5-flash",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "support_lead",
+      "driver": "deepseek",
+      "model": "deepseek-chat",
+      "mcp_servers": ["chatwoot-mcp", "gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "sre_commander",
+      "driver": "codex",
+      "model": "o3-mini",
+      "mcp_servers": ["coolify-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "revops_accountant",
+      "driver": "claude",
+      "model": "claude-3-7-sonnet",
+      "mcp_servers": ["lago-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "hr_director",
+      "driver": "claude",
+      "model": "claude-3-7-sonnet",
+      "mcp_servers": [],
+      "requires_passkey": false
+    },
+    {
+      "actor": "founder",
+      "driver": "human",
+      "model": null,
+      "mcp_servers": ["coolify-mcp", "gitea-mcp"],
+      "requires_passkey": true
+    }
+  ]
+}

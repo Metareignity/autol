@@ -1,0 +1,31 @@
+[package]
+name = "edl-gateway"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hmac = { workspace = true }
+subtle = { workspace = true }
+ed25519-dalek = { workspace = true }
+edl-ast = { path = "../edl-ast" }
+edl-compliance = { path = "../edl-compliance" }
+edl-drivers = { path = "../edl-drivers" }
+edl-kms = { path = "../edl-kms" }
+edl-linker = { path = "../edl-linker" }
+edl-runtime = { path = "../edl-runtime" }
+edl-storage = { path = "../edl-storage" }
+edl-ir = { path = "../edl-ir" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+rand = { workspace = true }
+edl-parser = { path = "../edl-parser" }
+edl-checker = { path = "../edl-checker" }
+
+[lints]
+workspace = true
+

@@ -1,0 +1,27 @@
+AutoL (edsc)
+Copyright 2026 Metareignity
+
+This product is distributed under a split licensing model:
+
+1. Apache License, Version 2.0 (LICENSE-APACHE):
+   - crates/edl-ast
+   - crates/edl-parser
+   - crates/edl-checker
+   - crates/edl-ir
+
+2. Functional Source License, Version 1.1, Apache 2.0 Future License
+   (LICENSE-FSL-1.1-Apache-2.0):
+   - All remaining workspace crates (see LICENSE and each crate's Cargo.toml).
+
+Each release under FSL-1.1-Apache-2.0 irrevocably converts to Apache-2.0
+on the second anniversary of its publication date.
+
+Architectural Pattern Acknowledgments (no third-party code copied; no endorsement implied):
+- Typed error boundaries and iterative parser nesting-depth guard design inspired
+  by AWS Cedar (Apache-2.0).
+- Replay-pure state machine design inspired by Temporal Core.
+- Untrusted ingress membrane and idempotency WAL design inspired by Vector.
+- Atomic version-manifest SSTable replacement invariant inspired by fjall-rs/lsm-tree.
+
+Trademarks:
+Use of AutoL, edsc, and AutoL Cloud marks is governed by TRADEMARKS.md.

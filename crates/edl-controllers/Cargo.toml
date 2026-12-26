@@ -1,0 +1,16 @@
+[package]
+name = "edl-controllers"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+description = "Industrial Enterprise Controller & Flow Regulator Library for Cybernetic Homeostasis and Resource Allocation"
+
+[dependencies]
+edl-ast = { path = "../edl-ast" }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

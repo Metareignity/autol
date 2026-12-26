@@ -1,0 +1,29 @@
+[package]
+name = "edl-runtime"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+edl-ast = { path = "../edl-ast" }
+edl-ir = { path = "../edl-ir" }
+edl-linker = { path = "../edl-linker" }
+edl-wasm-guard = { path = "../edl-wasm-guard" }
+edl-drivers = { path = "../edl-drivers" }
+edl-controllers = { path = "../edl-controllers" }
+edl-storage = { path = "../edl-storage" }
+ed25519-dalek = { workspace = true }
+sha2 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rand = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+edl-checker = { path = "../edl-checker" }
+edl-parser = { path = "../edl-parser" }
+rand = { workspace = true }
+
+[lints]
+workspace = true
+

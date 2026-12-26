@@ -1,0 +1,320 @@
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT    = _{ "//" ~ (!"\n" ~ ANY)* }
+
+ident      = @{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
+number     = @{ "-"? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? }
+string_lit = @{ "\"" ~ (!"\"" ~ ANY)* ~ "\"" }
+
+file            = { SOI ~ enterprise_decl ~ EOI }
+enterprise_decl = { "@enterprise" ~ ident ~ "{" ~ statement* ~ "}" }
+
+statement = _{
+    ledger_decl
+  | entity_decl
+  | fsm_decl
+  | actor_decl
+  | constitution_decl
+  | probe_decl
+  | register_decl
+  | controller_decl
+  | mutate_decl
+  | holon_decl
+  | port_wire_decl
+  | deprecate_decl
+  | migrate_decl
+  | niche_decl
+  | stewards_decl
+  | revoke_decl
+  | cost_exceptions_decl
+  | policy_decl
+  | schedule_decl
+  | channel_decl
+  | sense_decl
+  | priority_decl
+  | ingress_decl
+  | egress_decl
+  | decision_decl
+  | compliance_decl
+  | blind_spots_decl
+  | fair_pay_decl
+  | transition_stmt
+}
+
+// WORKFORCE: capabilities where any actor is reviewed independently until it has `proof`
+// approved reviews for that capability (blind spots: identity, signatures, physical world).
+blind_spots_decl = { "@blind_spots" ~ "{" ~ "capabilities:" ~ "[" ~ string_lit ~ ("," ~ string_lit)* ~ "]" ~ (","?) ~ "proof:" ~ number ~ (","?) ~ "}" }
+// Fair pay: no task may be priced below this hourly rate (budget_usd per sla hour).
+fair_pay_decl = { "@fair_pay" ~ "{" ~ "min_hourly_usd:" ~ number ~ (","?) ~ "}" }
+
+// GOVERNANCE: steward seats (any actor kind, each holding a registered key) and the quorum of
+// independent seats that recall and constitutional (Tier 3) changes require.
+stewards_decl = { "@stewards" ~ "{" ~ "seats:" ~ "[" ~ actor_ref ~ ("," ~ actor_ref)* ~ "]" ~ (","?) ~ "quorum:" ~ number ~ (","?) ~ "}" }
+
+// EVOLUTION: a niche is one job with competing variants (alternative transitions from the same
+// source state). The kernel splits work between them by weight; selection judges them on the
+// declared objectives (Evolution Charter laws 1-5).
+niche_decl       = { "@niche" ~ ident ~ "on" ~ state_ref ~ "{" ~ objectives_field ~ (niche_capacity | niche_runway | niche_policy)* ~ variant_field+ ~ "}" }
+// Per-niche tunables overriding the design's @policy (selection keys only).
+niche_policy     = { "policy:" ~ "{" ~ policy_entry* ~ "}" ~ (","?) }
+// Carrying capacity: at most N variants route work at once (the weakest are squeezed out).
+niche_capacity   = { "capacity:" ~ number ~ (","?) }
+// Runway: days a newborn variant has to become solvent (overrides the global window).
+niche_runway     = { "runway:" ~ number ~ "days"? ~ (","?) }
+objectives_field = { "objectives:" ~ "[" ~ objective ~ ("," ~ objective)* ~ "]" ~ (","?) }
+objective        = { objective_dir ~ objective_metric }
+objective_dir    = { "maximize" | "minimize" }
+objective_metric = { "pass_rate" | "latency" | "cost" }
+// `from parent` records lineage: the variant this one was derived from (may be retired).
+variant_field    = { "variant" ~ ident ~ ":" ~ target_ref ~ "weight" ~ number ~ ("from" ~ ident)? ~ (","?) }
+
+// LIFECYCLE: a deprecated workflow takes no new work and drains; on a live swap, work in a
+// removed state moves to its declared successor (the swap refuses to drop it otherwise).
+deprecate_decl = { "!deprecate" ~ "#" ~ ident }
+migrate_decl   = { "!migrate" ~ state_ref ~ "->" ~ state_ref }
+// Reaching this state revokes the actor the submission names (`revoke_actor`); with
+// `performer`, the actor that performed the step when none is named.
+revoke_decl    = { "!revoke_on" ~ state_ref ~ revoke_performer? }
+revoke_performer = { "performer" }
+// Where unproven or disputed costs are queued for the enterprise's own workflows.
+cost_exceptions_decl = { "!cost_exceptions_to" ~ state_ref }
+// POLICY: declared tunables (rates, windows, limits) instead of constants or environment
+// variables; checked against germline bounds, changed like any design change.
+policy_decl  = { "@policy" ~ "{" ~ policy_entry* ~ "}" }
+// SCHEDULES: the clock primitive. On every period boundary the kernel places one token in the
+// target state; declared workflows (and primitive calls) take it from there.
+schedule_decl = { "@every" ~ number ~ time_unit ~ "->" ~ state_ref }
+time_unit     = { "minutes" | "minute" | "hours" | "hour" | "days" | "day" }
+// CHANNELS: named outlets the runtime writes to (escalations, status); code names channels,
+// the design maps them to states.
+channel_decl  = { "!channel" ~ ident ~ "->" ~ state_ref }
+// SENSING: seed `target` when every condition holds (several @sense lines for one target = or).
+sense_decl    = { "@sense" ~ state_ref ~ "when" ~ sense_cond ~ ("and" ~ sense_cond)* }
+sense_cond    = { count_cond | active_cond | idle_cond | signal_cond }
+count_cond    = { "count(" ~ state_ref ~ ")" ~ ">=" ~ number }
+active_cond   = { "active(" ~ state_ref ~ ")" }
+idle_cond     = { "idle(" ~ state_ref ~ ("," ~ state_ref)* ~ ")" }
+signal_cond   = { "signal(" ~ ident ~ ")" }
+// PRIORITY: work order by entity, highest first; `|` joins entities of the same rank.
+priority_decl = { "@priority" ~ "[" ~ priority_tier ~ ("," ~ priority_tier)* ~ "]" }
+priority_tier = { "#" ~ ident ~ ("|" ~ "#" ~ ident)* }
+// INGRESS ROUTES: where a verified external event goes. Alternatives are tried in order; the
+// first whose states, transition or channel exist applies.
+ingress_decl   = { "@ingress" ~ ident ~ string_lit ~ "->" ~ route_action ~ ("or" ~ route_action)* }
+// EGRESS: the outbound action a state causes when work reaches it. Field values are text,
+// numbers or a reference to the task (task_id, transition, actor, source, spend).
+egress_decl    = { "@egress" ~ state_ref ~ "->" ~ ident ~ string_lit ~ ("{" ~ egress_field* ~ "}")? }
+egress_field   = { ident ~ ":" ~ egress_value ~ (","?) }
+egress_value   = { string_lit | number | ident }
+// DECISION: single-pass decision model gate bound to a state.
+decision_decl      = { "@decision" ~ state_ref ~ "{" ~ decision_field* ~ "}" }
+decision_field     = { ident ~ ":" ~ decision_value ~ (","?) }
+decision_value     = { decision_questions | state_ref | decision_band | string_lit | number | ident }
+decision_questions = { "{" ~ decision_question* ~ "}" }
+decision_question  = { ident ~ ":" ~ (decision_choices | "bool") ~ (","?) }
+decision_choices   = { "[" ~ string_lit ~ ("," ~ string_lit)* ~ "]" }
+decision_band      = { "[" ~ number ~ "," ~ number ~ "]" }
+// COMPLIANCE: additive vertical compliance profiles on top of the compulsory baseline.
+compliance_decl    = { "@compliance" ~ "[" ~ ident ~ ("," ~ ident)* ~ "]" }
+route_action   = { nothing_action | channel_action | try_advance | advance_action | state_ref }
+nothing_action = { "nothing" }
+channel_action = { "channel" ~ ident }
+try_advance    = { "try" ~ advance_action }
+advance_action = { "advance" ~ state_ref ~ ("->" ~ state_ref)? }
+policy_entry = { ident ~ ":" ~ policy_value ~ (","?) }
+policy_value = { number | policy_list }
+policy_list  = { "[" ~ (string_lit ~ ("," ~ string_lit)*)? ~ "]" }
+
+// 1. LEDGERS, ENTITIES & FSM
+ledger_decl = {
+    "$ledger" ~ ident ~ "<" ~ ident ~ ">" ~ "{" ~
+    "init:" ~ number ~ "," ~ "floor:" ~ number ~
+    (","? ~ "burn_rate_daily:" ~ number)? ~ (","? ~ "role:" ~ ledger_role)? ~ "}"
+}
+// What a ledger is for: runway and capital read roles, never names.
+ledger_role = { "operating" | "reserve" | "receivable" | "payable" | "sink" | "tax" | "escrow" }
+entity_decl = { "#entity" ~ ident ~ "{" ~ (field_decl ~ ("," ~ field_decl)*)? ~ "}" }
+field_decl  = { ident ~ ":" ~ ident ~ field_tag* }
+field_tag   = { "@" ~ ident }
+
+fsm_decl    = { "~fsm" ~ "#" ~ ident ~ ":" ~ "[" ~ state_list ~ "]" ~ (fsm_start | fsm_end)* }
+// States where work rests: no exit is expected (anything else without an exit is an error).
+fsm_end     = { "end:" ~ "[" ~ ident ~ ("," ~ ident)* ~ "]" }
+// Live starting marking: tokens placed in the first state when a live enterprise boots.
+fsm_start   = { "start:" ~ number }
+state_list  = { ident ~ ( ("->" | "|") ~ ident )* }
+
+// 2. CONSTITUTION
+constitution_decl = {
+    "!constitution" ~ ident ~ "{" ~
+    "invariant:" ~ "$" ~ ident ~ ">=" ~ number ~ (","?) ~
+    "audit_sep:" ~ "*" ~ ident ~ ".driver" ~ "!=" ~ "*" ~ ident ~ ".driver" ~ "}"
+}
+
+// 3. CYBERNETIC CONTROL PLANE (^probe, ^register, ^controller)
+probe_decl = {
+    "^probe" ~ ident ~ "{" ~
+    "source:" ~ (ledger_ref | actor_ref | state_ref | reg_ref) ~
+    (","? ~ probe_prop)* ~ "}"
+}
+probe_prop = _{
+    "target:" ~ number
+  | "window_sec:" ~ number
+}
+
+register_decl = {
+    "^register" ~ ident ~ "<" ~ ident ~ ">" ~ "{" ~
+    "init:" ~ number ~ "," ~
+    "bounds:" ~ "[" ~ number ~ ".." ~ number ~ "]" ~ "}"
+}
+
+controller_decl = {
+    "^controller" ~ ident ~ "[" ~ ctrl_kind ~ "]" ~ "{" ~
+    "tick_sec:" ~ number ~ (","?) ~
+    "reads:"    ~ "^probe." ~ ident ~ (","?) ~
+    "writes:"   ~ "^register." ~ ident ~ (","?) ~
+    (pid_gains | kelly_param | aimd_param | bangbang_param | cppi_param) ~ "}"
+}
+ctrl_kind      = { "PID" | "Kelly" | "AIMD" | "BangBang" | "CPPI" }
+pid_gains      = { "gains:" ~ "{" ~ "kp:" ~ number ~ "," ~ "ki:" ~ number ~ "," ~ "kd:" ~ number ~ "}" }
+kelly_param    = { "fraction:" ~ number }
+aimd_param     = { "aimd:" ~ "{" ~ "step:" ~ number ~ "," ~ "backoff:" ~ number ~ "," ~ "threshold:" ~ number ~ "}" }
+bangbang_param = { "thresholds:" ~ "{" ~ "low:" ~ number ~ "," ~ "high:" ~ number ~ "," ~ "on:" ~ number ~ "," ~ "off:" ~ number ~ "}" }
+cppi_param     = { "cppi:" ~ "{" ~ "multiplier:" ~ number ~ "," ~ "floor_fraction:" ~ number ~ "}" }
+
+// 4. EVOLUTION ENGINE (^mutate)
+mutate_decl = {
+    "^mutate" ~ ident ~ "[" ~ "MAP_Elites" ~ "]" ~ "{" ~
+    "schedule_sec:" ~ number ~ (","?) ~
+    "sim_runs:" ~ number ~ (","?) ~
+    "min_pareto_gain_pct:" ~ number ~ (","?) ~
+    "targets:" ~ "[" ~ target_path_list ~ "]" ~ (","?) ~
+    "forbids:" ~ "[" ~ target_path_list ~ "]" ~ (","?) ~
+    "shocks:"  ~ "[" ~ string_lit_list ~ "]" ~
+    "}"
+}
+target_path_list = { (target_path ~ ("," ~ target_path)*)? }
+string_lit_list  = { (string_lit ~ ("," ~ string_lit)*)? }
+target_path = @{ ("^controller." | "^register." | "!constitution." | "$ledger." | "*actor.") ~ ident }
+
+// 5. HIERARCHICAL HOLONS & PORT WIRES
+holon_decl = {
+    "@holon" ~ ident ~ "(" ~
+    "in:"  ~ "[" ~ state_ref_list ~ "]" ~ "," ~
+    "out:" ~ "[" ~ state_ref_list ~ "]" ~ ")" ~ "{" ~
+    holon_stmt* ~ "}"
+}
+state_ref_list = { (state_ref ~ ("," ~ state_ref)*)? }
+holon_stmt     = _{ statement }
+port_wire_decl = { "@" ~ port_endpoint ~ "->" ~ "@" ~ port_endpoint }
+port_endpoint  = @{ ident ~ ("." ~ ident)* }
+
+// 6. ACTORS & TRANSITIONS
+actor_decl = {
+    actor_kind ~ ident ~ "{" ~
+    (headcount_field | wage_field | level_field | team_field | reports_to_field | scope_field | evolution_field | scale_field | shifts_field | driver_field | workspace_field | persistence_field | allow_tools_field | deny_tools_field | spend_cap_field | accounts_field | contract_field | skills_field)* ~
+    dist_block ~ "}"
+}
+headcount_field   = { "headcount:" ~ number ~ (","?) }
+wage_field        = { "wage_daily:" ~ number ~ (","?) }
+level_field       = { "level:" ~ (string_lit | ident) ~ (","?) }
+team_field        = { "team:" ~ string_lit ~ (","?) }
+reports_to_field  = { "reports_to:" ~ ("*"?) ~ ident ~ (","?) }
+scope_field       = { "scope:" ~ "[" ~ string_lit_list ~ "]" ~ (","?) }
+evolution_field   = { "evolution:" ~ "{" ~ (promote_to_subfield | pass_rate_subfield | min_tasks_subfield | skill_synthesis_subfield | strategy_subfield)* ~ "}" ~ (","?) }
+promote_to_subfield      = { "promote_to:" ~ ("*"?) ~ ident ~ (","?) }
+pass_rate_subfield       = { "pass_rate_threshold:" ~ number ~ (","?) }
+min_tasks_subfield       = { "min_completed_tasks:" ~ number ~ (","?) }
+skill_synthesis_subfield = { "skill_synthesis:" ~ bool_lit ~ (","?) }
+strategy_subfield        = { "strategy:" ~ string_lit ~ (","?) }
+scale_field              = { "scale:" ~ "{" ~ (min_workers_subfield | max_workers_subfield | driver_subfield | target_batch_subfield | scale_step_subfield | cooldown_subfield | max_spend_rate_subfield)* ~ "}" ~ (","?) }
+min_workers_subfield    = { "min:" ~ number ~ (","?) }
+max_workers_subfield    = { "max:" ~ number ~ (","?) }
+driver_subfield         = { "driver:" ~ (scale_driver_call | string_lit | ident) ~ (","?) }
+scale_driver_call       = { ident ~ "(" ~ (string_lit | state_ref | ident | number) ~ ")" }
+target_batch_subfield   = { "target_queue_per_worker:" ~ number ~ (","?) }
+scale_step_subfield     = { "scale_up_step:" ~ number ~ (","?) }
+cooldown_subfield       = { "cooldown_sec:" ~ number ~ (","?) }
+max_spend_rate_subfield = { "max_cost_rate_usd_hr:" ~ number ~ (","?) }
+bool_lit                 = { "true" | "false" }
+shifts_field      = { "shifts:" ~ number ~ (","?) }
+driver_field      = { "driver:" ~ string_lit ~ (","?) }
+workspace_field   = { "workspace:" ~ string_lit ~ (","?) }
+persistence_field = { "persistence:" ~ (ident | string_lit) ~ (","?) }
+allow_tools_field = { ("allow_tools:" | "tools:") ~ "[" ~ string_lit_list ~ "]" ~ (","?) }
+deny_tools_field  = { "deny_tools:" ~ "[" ~ string_lit_list ~ "]" ~ (","?) }
+spend_cap_field   = { "spend_cap:" ~ ledger_ref ~ "=>" ~ number ~ (","?) }
+accounts_field    = { "accounts:" ~ "[" ~ string_lit_list ~ "]" ~ (","?) }
+contract_field    = { "contract:" ~ string_lit ~ (","?) }
+skills_field      = { "skills:" ~ "[" ~ string_lit_list ~ "]" ~ (","?) }
+actor_kind = { "*ai" | "*human" | "*machine" }
+dist_block = {
+    "~dist" ~ "{" ~
+    "latency:" ~ prob_dist ~ "," ~
+    "pass:"    ~ prob_dist ~ "," ~
+    "cost:"    ~ prob_dist ~ "}"
+}
+prob_dist = { dist_name ~ "(" ~ number ~ "," ~ number ~ ")" }
+dist_name = { "LogNormal" | "Beta" | "Gamma" }
+
+transition_stmt = { state_ref ~ "->" ~ target_ref ~ transition_clause* }
+
+state_ref  = { "#" ~ ident ~ "<" ~ ident ~ ">" }
+actor_ref  = { "*" ~ ident }
+ledger_ref = { "$" ~ ident }
+reg_ref    = { "^register." ~ ident }
+target_ref = { actor_ref | state_ref }
+
+param_expr      = { complement_expr | reg_ref | number }
+complement_expr = { number ~ "-" ~ reg_ref }
+
+transition_clause = {
+    spend_clause
+  | guard_clause
+  | ok_clause
+  | err_clause
+  | settle_clause
+  | inhibitor_clause
+  | when_clause
+  | task_clause
+}
+task_clause = { "task:" ~ string_lit ~ "{" ~ task_param* ~ "}" }
+task_param = _{
+    difficulty_prop
+  | accuracy_prop
+  | risk_prop
+  | domain_prop
+  | category_prop
+  | sla_prop
+  | budget_prop
+  | verify_prop
+  | min_tests_prop
+  | requires_prop
+  | review_prop
+  | call_prop
+}
+difficulty_prop = { "difficulty:" ~ (ident | number) ~ (","?) }
+accuracy_prop   = { "accuracy:" ~ (ident | number) ~ (","?) }
+risk_prop       = { "risk:" ~ ident ~ (","?) }
+domain_prop     = { "domain:" ~ ident ~ (","?) }
+category_prop   = { "category:" ~ ident ~ (","?) }
+sla_prop        = { "sla_seconds:" ~ number ~ (","?) }
+budget_prop     = { "budget_usd:" ~ number ~ (","?) }
+verify_prop     = { "verify:" ~ "[" ~ (string_lit ~ ("," ~ string_lit)*)? ~ "]" ~ (","?) }
+min_tests_prop  = { "min_tests:" ~ number ~ (","?) }
+// Capabilities the assigned actor must declare in `skills:` (AI or human; enforced, E1101).
+requires_prop   = { "requires:" ~ "[" ~ (string_lit ~ ("," ~ string_lit)*)? ~ "]" ~ (","?) }
+// Independent review: a passed submission pays out only after another, independent actor approves.
+review_prop     = { "review:" ~ "independent" ~ (","?) }
+// A built-in primitive the task performs (seat driver "primitive"), e.g. "selection_pass".
+call_prop       = { "call:" ~ string_lit ~ (","?) }
+spend_clause     = { "spend:" ~ ledger_ref ~ "=>" ~ param_expr }
+guard_clause     = { "guard:" ~ "!" ~ ident ~ "." ~ ident }
+ok_clause        = { "ok:" ~ "->" ~ state_ref }
+err_clause       = { "err:" ~ "?escalate" ~ "->" ~ state_ref }
+settle_clause    = { settle_verb ~ ledger_ref ~ "=>" ~ ledger_ref ~ "(" ~ param_expr ~ ")" }
+settle_verb      = { "settle_net:" | "refill_cmp:" | "settle:" | "refill:" }
+inhibitor_clause = { "inhibited_by:" ~ state_ref }
+when_clause      = { "when:" ~ "[" ~ when_branch ~ ("," ~ when_branch)* ~ "]" }
+when_branch      = { when_cond ~ "=>" ~ state_ref }
+when_cond        = { ledger_ref ~ comp_op ~ param_expr }
+comp_op          = { ">=" | "<=" | ">" | "<" | "==" | "!=" }

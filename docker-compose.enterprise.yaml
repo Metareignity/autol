@@ -1,0 +1,131 @@
+services:
+  # ----------------------------------------------------
+  # 1. Sovereign Gitea Forge (Code, Worktrees & Actions)
+  # ----------------------------------------------------
+  gitea:
+    image: gitea/gitea:1.23-rootless
+    container_name: autol-gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - GITEA__database__DB_TYPE=sqlite3
+      - GITEA__database__PATH=/var/lib/gitea/data/gitea.db
+      - GITEA__server__ROOT_URL=${GITEA_ROOT_URL:-http://127.0.0.1:3000}
+      - GITEA__server__HTTP_PORT=3000
+      - GITEA__actions__ENABLED=true
+      - GITEA__webhook__ALLOWED_HOST_LIST=external,loopback,private,host.docker.internal
+    volumes:
+      - gitea-data:/var/lib/gitea
+      - gitea-config:/etc/gitea
+    networks:
+      - autol-internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:2222:2222"
+    restart: unless-stopped
+
+  # ----------------------------------------------------
+  # 2. Sovereign Gitea Actions Runner (profile: ci)
+  # ----------------------------------------------------
+  gitea-runner:
+    image: gitea/act_runner:0.6.1
+    container_name: autol-gitea-runner
+    profiles: ["ci"]
+    environment:
+      - GITEA_INSTANCE_URL=http://gitea:3000
+      - GITEA_RUNNER_REGISTRATION_TOKEN=${GITEA_RUNNER_TOKEN:-}
+      - GITEA_RUNNER_NAME=autol-sovereign-runner
+    volumes:
+      # SECURITY: Mounting docker.sock grants host-root equivalence; enable the `ci` profile
+      # only on an isolated single-tenant CI VM (use rootless DinD or a dedicated runner VM otherwise).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gitea-runner-data:/data
+    networks:
+      - autol-internal
+    depends_on:
+      - gitea
+    restart: unless-stopped
+
+  # ----------------------------------------------------
+  # 3. Self-Hosted Email Capture / HTTP Send Bridge (Mailpit)
+  # ----------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    container_name: autol-mailpit
+    networks:
+      - autol-internal
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    restart: unless-stopped
+
+  # ----------------------------------------------------
+  # 4. Self-Hosted Uptime & Incident Monitor
+  # ----------------------------------------------------
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: autol-uptime-kuma
+    volumes:
+      - uptime-kuma-data:/app/data
+    networks:
+      - autol-internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3001:3001"
+    restart: unless-stopped
+
+  # ----------------------------------------------------
+  # 5. Optional Containerized AutoL Brain (profile: container-brain)
+  #    Note: Leave disabled when running native Windows `edsc.exe`
+  #    on port 8080 with your local Antigravity Pro accounts.
+  # ----------------------------------------------------
+  autol-enterprise:
+    build:
+      context: .
+      dockerfile: Dockerfile.enterprise
+    container_name: autol-enterprise-core
+    profiles: ["container-brain"]
+    environment:
+      - EDSC_HOST=0.0.0.0
+      - EDSC_PORT=8080
+      - EDSC_PRODUCTION=${EDSC_PRODUCTION:-1}
+      - EDSC_KMS_PROVIDER=${EDSC_KMS_PROVIDER:-}
+      - EDSC_KMS_KEY_ID=${EDSC_KMS_KEY_ID:-autol-kek-v1}
+      - EDSC_KMS_KEK_HEX=${EDSC_KMS_KEK_HEX:-}
+      - VAULT_ADDR=${VAULT_ADDR:-}
+      - VAULT_TOKEN=${VAULT_TOKEN:-}
+      - VAULT_NAMESPACE=${VAULT_NAMESPACE:-}
+      - EDSC_VAULT_MOUNT=${EDSC_VAULT_MOUNT:-}
+      - EDSC_VENDOR_COMPLIANCE_FILE=${EDSC_VENDOR_COMPLIANCE_FILE:-/app/data/vendor_compliance.json}
+      - EDSC_OIDC_SECRET=${EDSC_OIDC_SECRET:?set EDSC_OIDC_SECRET (e.g. openssl rand -hex 32)}
+      - EDSC_STEWARD_KEYS=${EDSC_STEWARD_KEYS:-}
+      - EDSC_WEBHOOK_SECRET_GITEA=${EDSC_WEBHOOK_SECRET_GITEA:?set EDSC_WEBHOOK_SECRET_GITEA}
+      - EDSC_COOLIFY_DEPLOY_URL=${EDSC_COOLIFY_DEPLOY_URL:-http://host.docker.internal:8000/api/v1/deploy}
+      - EDSC_COOLIFY_APP_UUID=${EDSC_COOLIFY_APP_UUID:-app_autosaas_prod}
+      - EDSC_COOLIFY_API_TOKEN=${EDSC_COOLIFY_API_TOKEN:-}
+      - EDSC_TRUSTED_INTERNAL_ENDPOINTS=${EDSC_TRUSTED_INTERNAL_ENDPOINTS:-http://host.docker.internal:8000,http://gitea:3000,http://mailpit:8025}
+    volumes:
+      - autol-data:/app/data
+    networks:
+      - autol-internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - gitea
+    restart: unless-stopped
+
+volumes:
+  gitea-data:
+  gitea-config:
+  gitea-runner-data:
+  uptime-kuma-data:
+  autol-data:
+
+networks:
+  autol-internal:
+    driver: bridge

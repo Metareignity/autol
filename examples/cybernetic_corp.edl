@@ -1,0 +1,113 @@
+@enterprise CyberneticCorp {
+    $ledger Treasury<USD> { init: 50000, floor: 10000, role: operating }
+    $ledger ComputePool<USD> { init: 5000, floor: 0 }
+    $ledger CustomerCash<USD> { init: 500000, floor: 0 }
+
+    #entity Feature { id: String, title: String }
+
+    ~fsm #Feature: [SPECIFIED -> BUILT -> AUDITED -> SHIPPED | ESCALATED]
+
+    ^register reg_refill_usd<USD> { init: 100, bounds: [10..350] }
+    ^register reg_build_spend<USD> { init: 50, bounds: [15..75] }
+
+    ^probe p_compute_balance { source: $ComputePool, target: 5000 }
+    ^probe p_audit_pass_rate { source: *RedTeamAuditor, window_sec: 3600 }
+
+    ^controller ComputeRefillPID [PID] {
+        tick_sec: 100.0
+        reads: ^probe.p_compute_balance
+        writes: ^register.reg_refill_usd
+        gains: { kp: 0.1, ki: 0.01, kd: 0.05 }
+    }
+
+    ^controller QualityKelly [Kelly] {
+        tick_sec: 100.0
+        reads: ^probe.p_audit_pass_rate
+        writes: ^register.reg_build_spend
+        fraction: 0.5
+    }
+
+    !constitution SolvencyLock {
+        invariant: $Treasury >= 10000
+        audit_sep: *BuilderSwarm.driver != *RedTeamAuditor.driver
+    }
+
+    @holon RndPod(in: [#Feature<SPECIFIED>], out: [#Feature<AUDITED>]) {
+        *ai BuilderSwarm {
+            driver: "claude-3-7-sonnet"
+            scope: ["workspace/*"]
+            deny_tools: ["treasury:*"]
+            ~dist {
+                latency: LogNormal(2.0, 0.5),
+                pass: Beta(9.0, 1.0),
+                cost: Gamma(10.0, 2.0)
+            }
+        }
+
+        *machine RedTeamAuditor {
+            driver: "semgrep-security-auditor"
+            ~dist {
+                latency: LogNormal(1.0, 0.2),
+                pass: Beta(19.0, 1.0),
+                cost: Gamma(2.0, 1.0)
+            }
+        }
+
+        *human CTO_Architect {
+            driver: "human-steward-chief"
+            ~dist {
+                latency: LogNormal(4.0, 0.8),
+                pass: Beta(49.0, 1.0),
+                cost: Gamma(50.0, 5.0)
+            }
+        }
+
+        #Feature<SPECIFIED> -> *BuilderSwarm
+            spend: $ComputePool => ^register.reg_build_spend
+            ok: -> #Feature<BUILT>
+            err: ?escalate -> #Feature<ESCALATED>
+
+        #Feature<BUILT> -> *RedTeamAuditor
+            spend: $ComputePool => 10
+            guard: !SolvencyLock.invariant
+            ok: -> #Feature<AUDITED>
+            err: ?escalate -> #Feature<ESCALATED>
+
+        #Feature<ESCALATED> -> *CTO_Architect
+            spend: $Treasury => 200
+            ok: -> #Feature<BUILT>
+            err: ?escalate -> #Feature<ESCALATED>
+    }
+
+    @holon CommercialPod(in: [#Feature<AUDITED>], out: [#Feature<SHIPPED>]) {
+        #Feature<AUDITED> -> #Feature<SHIPPED>
+            settle: $CustomerCash => $Treasury(1500 - ^register.reg_refill_usd)
+            settle: $CustomerCash => $ComputePool(^register.reg_refill_usd)
+    }
+
+    @RndPod.out -> @CommercialPod.in
+
+    ^mutate EvolutionManager [MAP_Elites] {
+        schedule_sec: 3600
+        sim_runs: 100
+        min_pareto_gain_pct: 2.0
+        targets: [^controller.ComputeRefillPID, ^register.reg_refill_usd]
+        forbids: [!constitution.SolvencyLock, $ledger.Treasury]
+        shocks: ["ai_defect_storm", "liquidity_freeze"]
+    }
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    *human offboarding_steward {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        driver: "human"
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(1.0, 0.2) }
+    }
+    #TerminationWorkflow<INITIATED> -> *offboarding_steward
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

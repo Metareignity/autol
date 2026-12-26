@@ -1,0 +1,87 @@
+{
+  "name": "autol_enterprise_substrate",
+  "enterprise": "AutoLEnterprise",
+  "environment": "production",
+  "sensors": [
+    {
+      "name": "gitea_compiler_issue",
+      "route": "/api/v1/ingress/gitea",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "GITEA_WEBHOOK_SECRET",
+      "on_event": "issues.opened",
+      "inject_token": "#CompilerFeature<BACKLOG>",
+      "description": "Inbound Gitea issue opens a CompilerFeature token in the backlog"
+    },
+    {
+      "name": "coolify_infra_deployment",
+      "route": "/api/v1/ingress/coolify",
+      "auth_kind": "bearer",
+      "secret_env": "COOLIFY_WEBHOOK_SECRET",
+      "on_event": "deployment.finished",
+      "inject_token": "#InfrastructureDeployment<PREVIEW_STAGED>",
+      "description": "Inbound Coolify deployment completion advances infrastructure staging"
+    }
+  ],
+  "actuators": [
+    {
+      "name": "coolify_container_deployer",
+      "on_transition": "t_deploy_infra",
+      "endpoint": "http://coolify.internal:8000/api/v1/deploy",
+      "method": "POST",
+      "auth_token_env": "COOLIFY_API_TOKEN",
+      "timeout_ms": 10000,
+      "body_template": {
+        "app_uuid": "app_autol_enterprise_prod",
+        "force_rebuild": true
+      }
+    },
+    {
+      "name": "gitea_compiler_release_merger",
+      "on_transition": "t_release_compiler",
+      "endpoint": "http://gitea.internal:3000/api/v1/repos/autol/core/pulls/merge",
+      "method": "POST",
+      "auth_token_env": "GITEA_ADMIN_TOKEN",
+      "timeout_ms": 5000,
+      "body_template": {
+        "Do": "squash"
+      }
+    }
+  ],
+  "agents": [
+    {
+      "actor": "compiler_lead",
+      "driver": "agy",
+      "model": "gemini-2.5-pro",
+      "mcp_servers": ["gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "security_verifier",
+      "driver": "claude",
+      "model": "claude-3-7-sonnet",
+      "mcp_servers": ["gitea-mcp", "proof-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "hr_director",
+      "driver": "codex",
+      "model": "o3-mini",
+      "mcp_servers": [],
+      "requires_passkey": false
+    },
+    {
+      "actor": "devops_fabric",
+      "driver": "machine",
+      "model": null,
+      "mcp_servers": ["coolify-mcp", "gitea-mcp"],
+      "requires_passkey": false
+    },
+    {
+      "actor": "founder",
+      "driver": "human",
+      "model": null,
+      "mcp_servers": ["coolify-mcp", "gitea-mcp"],
+      "requires_passkey": true
+    }
+  ]
+}

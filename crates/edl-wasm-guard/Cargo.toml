@@ -1,0 +1,13 @@
+[package]
+name = "edl-wasm-guard"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+wasmtime = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
+

@@ -1,0 +1,7 @@
+{
+  "name": "autol-enterprise",
+  "version": "1.0.0",
+  "description": "Create, verify, connect to external APIs and MCP servers lazily, simulate, and run autonomous enterprises with AutoL (edsc).",
+  "skills": ["."],
+  "mcpServers": "./.mcp.json"
+}

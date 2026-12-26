@@ -1,0 +1,129 @@
+@enterprise HeterogeneousFleetCorp {
+    $ledger Treasury<USD> { init: 1000000, floor: 50000, burn_rate_daily: 2500, role: operating }
+    $ledger CloudSpend<USD> { init: 100000, floor: 5000 }
+
+    #entity TaskTicket { id: string, priority: int }
+    ~fsm #TaskTicket: [BACKLOG -> ARCHITECTURE -> BACKEND_DEV -> SECURITY_REVIEW -> EDGE_SUMMARY -> COMPLETED] end: [COMPLETED]
+
+    !constitution SolvencyGuard {
+        invariant: $Treasury >= 50000
+        audit_sep: *senior_dev.driver != *security_reviewer.driver
+    }
+
+    *ai senior_dev {
+        headcount: 10
+        shifts: 3
+        wage_daily: 500
+        level: "Principal"
+        workspace: "target/workspaces/senior_dev"
+        persistence: durable
+        allow_tools: ["github:*", "cargo:*", "filesystem:*"]
+        deny_tools: ["stripe:*"]
+        spend_cap: $Treasury => 50000
+        accounts: [
+            "agy_sub_01", "agy_sub_02", "agy_sub_03", "agy_sub_04", "agy_sub_05",
+            "agy_sub_06", "agy_sub_07", "agy_sub_08", "agy_sub_09", "agy_sub_10"
+        ]
+        driver: "agy"
+        ~dist {
+            latency: LogNormal(1.2, 0.2),
+            pass: Beta(9.8, 0.2),
+            cost: Gamma(10.0, 1.0)
+        }
+    }
+
+    *ai backend_dev {
+        headcount: 5
+        shifts: 2
+        wage_daily: 350
+        level: "Senior"
+        workspace: "target/workspaces/backend_dev"
+        persistence: false
+        allow_tools: ["sql:*", "cargo:*", "git:checkout"]
+        deny_tools: ["aws:delete*"]
+        spend_cap: $Treasury => 20000
+        accounts: [
+            "codex_team_01", "codex_team_02", "codex_team_03", "codex_team_04", "codex_team_05"
+        ]
+        driver: "codex"
+        ~dist {
+            latency: LogNormal(1.5, 0.3),
+            pass: Beta(9.5, 0.5),
+            cost: Gamma(8.0, 1.0)
+        }
+    }
+
+    *ai security_reviewer {
+        headcount: 2
+        shifts: 1
+        wage_daily: 450
+        level: "Staff"
+        workspace: "target/workspaces/security_reviewer"
+        persistence: durable
+        allow_tools: ["git:read", "audit:*"]
+        deny_tools: ["git:push"]
+        spend_cap: $Treasury => 15000
+        accounts: ["claude_corp_primary", "claude_corp_secondary"]
+        driver: "claude"
+        ~dist {
+            latency: LogNormal(2.0, 0.4),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(12.0, 1.0)
+        }
+    }
+
+    *ai offline_summarizer {
+        headcount: 2
+        shifts: 1
+        wage_daily: 50
+        level: "L3"
+        workspace: "target/workspaces/offline_summarizer"
+        persistence: false
+        allow_tools: ["local_fs:read"]
+        deny_tools: ["network:*"]
+        accounts: ["http://localhost:11434", "http://localhost:11435"]
+        driver: "ollama"
+        ~dist {
+            latency: LogNormal(0.8, 0.1),
+            pass: Beta(9.2, 0.8),
+            cost: Gamma(1.0, 0.1)
+        }
+    }
+
+    #TaskTicket<BACKLOG> -> *senior_dev
+        spend: $Treasury => 150
+        ok: -> #TaskTicket<ARCHITECTURE>
+        err: ?escalate -> #TaskTicket<BACKLOG>
+
+    #TaskTicket<ARCHITECTURE> -> *backend_dev
+        spend: $Treasury => 200
+        ok: -> #TaskTicket<BACKEND_DEV>
+        err: ?escalate -> #TaskTicket<ARCHITECTURE>
+
+    #TaskTicket<BACKEND_DEV> -> *security_reviewer
+        spend: $Treasury => 250
+        ok: -> #TaskTicket<SECURITY_REVIEW>
+        err: ?escalate -> #TaskTicket<BACKEND_DEV>
+
+    #TaskTicket<SECURITY_REVIEW> -> *offline_summarizer
+        ok: -> #TaskTicket<EDGE_SUMMARY>
+        err: ?escalate -> #TaskTicket<SECURITY_REVIEW>
+
+    #TaskTicket<EDGE_SUMMARY> -> #TaskTicket<COMPLETED>
+        settle_net: $Treasury => $CloudSpend (100)
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    *human offboarding_steward {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        driver: "human"
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(1.0, 0.2) }
+    }
+    #TerminationWorkflow<INITIATED> -> *offboarding_steward
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

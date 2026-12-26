@@ -1,0 +1,254 @@
+{
+  "name": "AutoCorp Production Cloud Substrate",
+  "enterprise": "AutoCorpSaaS",
+  "environment": "production",
+  "sensors": [
+    {
+      "name": "gitea_pull_requests",
+      "route": "/gateway/v1/ingress/gitea",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "GITEA_WEBHOOK_SECRET",
+      "on_event": "pull_request.closed",
+      "inject_token": "#Feature<BACKLOG>",
+      "description": "Ingests merged pull requests and issue feature backlog items from Gitea"
+    },
+    {
+      "name": "lago_billing",
+      "route": "/gateway/v1/ingress/lago",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "LAGO_WEBHOOK_SECRET",
+      "on_event": "subscription.created",
+      "inject_token": "#Subscription<ACTIVE>",
+      "settle_ledger": "$Treasury",
+      "amount_path": "payload.subscription.plan.amount_cents",
+      "description": "Processes subscription payments and recurring revenue into Treasury"
+    },
+    {
+      "name": "chatwoot_support",
+      "route": "/gateway/v1/ingress/chatwoot",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "CHATWOOT_API_TOKEN",
+      "on_event": "conversation_created",
+      "inject_token": "#SupportTicket<NEW>",
+      "description": "Ingests customer support inquiries from the live web chat widget"
+    },
+    {
+      "name": "keep_sre_alerts",
+      "route": "/gateway/v1/ingress/keep",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "KEEP_WEBHOOK_SECRET",
+      "on_event": "incident_detected",
+      "inject_token": "#Incident<DETECTED>",
+      "description": "Ingests SRE outage alerts and trips inhibitor arcs to freeze production deploys"
+    },
+    {
+      "name": "defectdojo_cve",
+      "route": "/gateway/v1/ingress/defectdojo",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "DEFECTDOJO_SECRET",
+      "on_event": "vulnerability_discovered",
+      "inject_token": "#Vulnerability<DISCOVERED>",
+      "description": "Ingests vulnerability scanner findings from automated container CI"
+    },
+    {
+      "name": "sales_leads",
+      "route": "/gateway/v1/ingress/crm",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "CRM_WEBHOOK_SECRET",
+      "on_event": "lead_created",
+      "inject_token": "#CustomerDeal<INBOUND>",
+      "description": "Ingests enterprise sales demo requests into the sales funnel"
+    },
+    {
+      "name": "product_discovery",
+      "route": "/gateway/v1/ingress/product",
+      "auth_kind": "none",
+      "secret_env": null,
+      "on_event": "spec_submitted",
+      "inject_token": "#ProductSpec<DISCOVERY>",
+      "description": "Ingests roadmap specifications into the product strategy discovery pipeline"
+    },
+    {
+      "name": "hr_recruiting",
+      "route": "/gateway/v1/ingress/careers",
+      "auth_kind": "none",
+      "secret_env": null,
+      "on_event": "candidate_applied",
+      "inject_token": "#JobCandidate<APPLIED>",
+      "description": "Ingests job applications into the talent acquisition pipeline"
+    },
+    {
+      "name": "field_pwa_sanitation",
+      "route": "/gateway/v1/ingress/facilities",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "FIELD_PWA_SECRET",
+      "on_event": "ticket_dispatched",
+      "inject_token": "#SanitationTicket<DISPATCHED>",
+      "description": "Ingests facility hazard and cleaning dispatches from field sensors"
+    },
+    {
+      "name": "resource_grant_scout",
+      "route": "/gateway/v1/ingress/grants",
+      "auth_kind": "none",
+      "secret_env": null,
+      "on_event": "grant_discovered",
+      "inject_token": "#ResourceGrant<SCOUTED>",
+      "description": "Ingests free-tier credits, grants, and compute vouchers discovered by autonomous scouting"
+    },
+    {
+      "name": "offboarding_events",
+      "route": "/gateway/v1/ingress/offboarding",
+      "auth_kind": "hmac_sha256",
+      "secret_env": "OFFBOARDING_WEBHOOK_SECRET",
+      "on_event": "actor_terminated",
+      "inject_token": "#TerminationWorkflow<INITIATED>",
+      "description": "Triggers credential revocation workflows when an AI or human actor is terminated"
+    }
+  ],
+  "actuators": [
+    {
+      "name": "coolify_deployer",
+      "on_transition": "#Feature<STAGING> -> #Feature<PROD>",
+      "endpoint": "https://coolify.internal/api/v1/deploy",
+      "method": "POST",
+      "auth_token_env": "COOLIFY_API_KEY",
+      "health_endpoint": "mock://coolify.internal/health",
+      "timeout_ms": 10000,
+      "body_template": {
+        "application_uuid": "app_autocorp_saas_prod",
+        "force_rebuild": true
+      }
+    },
+    {
+      "name": "lago_provision_subscription",
+      "on_transition": "#CustomerDeal<CLOSED_WON> -> #Subscription<ACTIVE>",
+      "endpoint": "https://lago.internal/api/v1/subscriptions",
+      "method": "POST",
+      "auth_token_env": "LAGO_API_KEY",
+      "health_endpoint": "mock://lago.internal/health",
+      "timeout_ms": 5000,
+      "body_template": {
+        "plan_code": "enterprise_annual",
+        "billing_time": "anniversary"
+      }
+    },
+    {
+      "name": "chatwoot_reply_bot",
+      "on_transition": "#SupportTicket<TRIAGED> -> *customer_success_rep",
+      "endpoint": "https://chatwoot.internal/api/v1/accounts/1/conversations/messages",
+      "method": "POST",
+      "auth_token_env": "CHATWOOT_API_TOKEN",
+      "health_endpoint": "mock://chatwoot.internal/health",
+      "timeout_ms": 3000,
+      "body_template": {
+        "message_type": "outgoing"
+      }
+    }
+  ],
+  "agents": [
+    {
+      "actor": "*ai product_manager",
+      "driver": "gemini-1.5-pro",
+      "model": "gemini-1.5-pro-002",
+      "mcp_servers": ["http://localhost:8081/mcp"],
+      "dual_control_checker": "*ai software_engineer",
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai software_engineer",
+      "driver": "claude-3-5-sonnet",
+      "model": "claude-3-5-sonnet-20241022",
+      "mcp_servers": ["http://localhost:8082/mcp", "http://localhost:8083/mcp"],
+      "dual_control_checker": "*ai security_engineer",
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai qa_evaluator",
+      "driver": "gemini-1.5-pro",
+      "model": "gemini-1.5-pro-002",
+      "mcp_servers": ["http://localhost:8084/mcp"],
+      "dual_control_checker": "*ai software_engineer",
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai growth_rep",
+      "driver": "gemini-1.5-pro",
+      "model": "gemini-1.5-pro-002",
+      "mcp_servers": ["http://localhost:8085/mcp"],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai account_executive",
+      "driver": "claude-3-5-sonnet",
+      "model": "claude-3-5-sonnet-20241022",
+      "mcp_servers": ["http://localhost:8086/mcp"],
+      "dual_control_checker": "*human cfo",
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai customer_success_rep",
+      "driver": "claude-3-5-sonnet",
+      "model": "claude-3-5-sonnet-20241022",
+      "mcp_servers": ["http://localhost:8087/mcp"],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai security_engineer",
+      "driver": "claude-3-5-sonnet",
+      "model": "claude-3-5-sonnet-20241022",
+      "mcp_servers": ["http://localhost:8088/mcp"],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai sre_engineer",
+      "driver": "claude-3-5-sonnet",
+      "model": "claude-3-5-sonnet-20241022",
+      "mcp_servers": ["http://localhost:8089/mcp"],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*ai resource_hunter",
+      "driver": "gemini-1.5-pro",
+      "model": "gemini-1.5-pro-002",
+      "mcp_servers": ["http://localhost:8090/mcp"],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*human recruiter",
+      "driver": "human",
+      "model": null,
+      "mcp_servers": [],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*human sanitor_specialist",
+      "driver": "mobile-field-pwa",
+      "model": null,
+      "mcp_servers": [],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    },
+    {
+      "actor": "*human cfo",
+      "driver": "human",
+      "model": null,
+      "mcp_servers": [],
+      "dual_control_checker": null,
+      "requires_passkey": true
+    },
+    {
+      "actor": "*human offboarding_steward",
+      "driver": "human",
+      "model": null,
+      "mcp_servers": [],
+      "dual_control_checker": null,
+      "requires_passkey": false
+    }
+  ]
+}

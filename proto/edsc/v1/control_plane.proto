@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package edsc.v1;
+
+// Enterprise Control Plane & Runtime Microkernel Service
+service EnterpriseControlPlane {
+  // Static mathematical verification of an EDL source specification
+  rpc VerifyEnterprise(VerifyEnterpriseRequest) returns (VerifyEnterpriseResponse);
+
+  // Queries the current cryptographic Merkle state root and sequence
+  rpc GetStateRoot(GetStateRootRequest) returns (GetStateRootResponse);
+
+  // Queries place token markings, queue depths, and financial ledger balances
+  rpc QueryMarking(QueryMarkingRequest) returns (QueryMarkingResponse);
+
+  // Ingress: Submits a new untrusted external task payload into the microkernel
+  rpc SubmitTask(SubmitTaskRequest) returns (SubmitTaskResponse);
+
+  // Egress/Worker: Claims an active ready task for an autonomous AI or human actor
+  rpc ClaimTask(ClaimTaskRequest) returns (ClaimTaskResponse);
+
+  // High-throughput streaming of Petri Net transition firing events
+  rpc StreamTransitions(StreamTransitionsRequest) returns (stream TransitionEvent);
+}
+
+message VerifyEnterpriseRequest {
+  string edl_source = 1;
+}
+
+message VerifyEnterpriseResponse {
+  bool success = 1;
+  repeated string errors = 2;
+  string enterprise_name = 3;
+  uint32 place_count = 4;
+  uint32 transition_count = 5;
+  uint32 controller_count = 6;
+}
+
+message GetStateRootRequest {
+  string tenant_id = 1;
+}
+
+message GetStateRootResponse {
+  string state_root_hash = 1;
+  uint64 wal_sequence = 2;
+  double clock_sec = 3;
+  int64 total_capital_usd = 4;
+}
+
+message QueryMarkingRequest {
+  string tenant_id = 1;
+  repeated string filter_places = 2;
+}
+
+message PlaceBalance {
+  uint32 place_id = 1;
+  string name = 2;
+  string kind = 3;
+  int64 balance = 4;
+  uint64 token_count = 5;
+}
+
+message RegisterValue {
+  uint32 register_id = 1;
+  string name = 2;
+  string unit = 3;
+  int64 value = 4;
+}
+
+message QueryMarkingResponse {
+  string state_root_hash = 1;
+  repeated PlaceBalance places = 2;
+  repeated RegisterValue registers = 3;
+}
+
+message SubmitTaskRequest {
+  uint64 task_id = 1;
+  uint32 transition_id = 2;
+  string actor_name = 3;
+  bool passed = 4;
+  double latency_sec = 5;
+  string payload_json = 6;
+  string signature_hex = 7;
+  string trace_id = 8;
+}
+
+message SubmitTaskResponse {
+  bool accepted = 1;
+  uint64 sequence_number = 2;
+  string status = 3;
+  string error_message = 4;
+}
+
+message ClaimTaskRequest {
+  string actor_name = 1;
+  string signature_hex = 2;
+  uint64 lease_seconds = 3;
+}
+
+message ClaimTaskResponse {
+  bool claimed = 1;
+  string task_id = 2;
+  string target_place = 3;
+  string payload_json = 4;
+  uint64 lease_expires_at = 5;
+}
+
+message StreamTransitionsRequest {
+  uint64 start_sequence = 1;
+}
+
+message TransitionEvent {
+  uint64 sequence_number = 1;
+  uint32 transition_id = 2;
+  string transition_name = 3;
+  string state_root_hash = 4;
+  int64 timestamp_ns = 5;
+  string trace_id = 6;
+  string spend_summary = 7;
+}

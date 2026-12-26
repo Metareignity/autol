@@ -1,0 +1,60 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/edl-ast",
+    "crates/edl-parser",
+    "crates/edl-checker",
+    "crates/edl-ir",
+    "crates/edl-linker",
+    "crates/edl-kernel",
+    "crates/edl-wasm-guard",
+    "crates/edl-drivers",
+    "crates/edl-runtime",
+    "crates/edl-controllers",
+    "crates/edl-telemetry",
+    "crates/edl-gateway",
+    "crates/edl-proto",
+    "crates/edl-storage",
+    "crates/edl-raft",
+    "crates/edl-auth",
+    "crates/edl-kms",
+    "crates/edsc-operator",
+    "crates/edl-proof",
+    "crates/edl-judges",
+    "crates/edl-designer",
+    "crates/edl-chaos",
+    "crates/edl-compliance",
+    "crates/edsc-cli",
+]
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+pest = "2.7"
+pest_derive = "2.7"
+rand = "0.8"
+rand_distr = "0.4"
+rayon = "1.10"
+sha2 = "0.10"
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+wasmtime = { version = "51.0.2", default-features = false, features = ["runtime", "cranelift", "wat"] }
+clap = { version = "4.5", features = ["derive"] }
+thiserror = "1.0"
+chacha20poly1305 = "0.10"
+hmac = "0.12"
+subtle = "2.6"
+rsa = { version = "0.9", default-features = false, features = ["std", "sha2"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "process", "signal"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+
+[profile.dev]
+debug = 1
+
+[profile.test]
+debug = 1
+
+

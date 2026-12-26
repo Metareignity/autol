@@ -1,0 +1,53 @@
+# AutoL (`edsc`) Licensing
+
+Copyright 2026 Metareignity
+
+This repository uses a split license model. Each crate's authoritative license
+is declared in its `Cargo.toml`:
+
+## Apache-2.0 (EDL Language, Specification, Compiler Front-End & IR)
+
+Full text: [LICENSE-APACHE](LICENSE-APACHE)
+
+- `crates/edl-ast`
+- `crates/edl-parser`
+- `crates/edl-checker`
+- `crates/edl-ir`
+
+These crates are OSI-approved open source under the Apache License, Version 2.0.
+
+## FSL-1.1-Apache-2.0 (AutoL Runtime, Gateway, Compliance, Operator & CLI Platform)
+
+Full text: [LICENSE-FSL-1.1-Apache-2.0](LICENSE-FSL-1.1-Apache-2.0)
+
+- `crates/edl-linker`
+- `crates/edl-kernel`
+- `crates/edl-wasm-guard`
+- `crates/edl-drivers`
+- `crates/edl-runtime`
+- `crates/edl-controllers`
+- `crates/edl-telemetry`
+- `crates/edl-gateway`
+- `crates/edl-proto`
+- `crates/edl-storage`
+- `crates/edl-raft`
+- `crates/edl-auth`
+- `crates/edl-kms`
+- `crates/edsc-operator`
+- `crates/edl-proof`
+- `crates/edl-judges`
+- `crates/edl-designer`
+- `crates/edl-chaos`
+- `crates/edl-compliance`
+- `crates/edsc-cli`
+
+These crates are Fair Source under the Functional Source License, Version 1.1,
+with an Apache 2.0 Future License (`FSL-1.1-Apache-2.0`). Free for internal
+production use, research, education, and professional services; competing
+commercial hosted/managed services are prohibited until the second anniversary
+of each release, when that release irrevocably converts to `Apache-2.0`.
+
+## Trademarks
+
+Use of the AutoL, `edsc`, and AutoL Cloud names and marks is governed by
+[TRADEMARKS.md](TRADEMARKS.md). Neither license grants trademark rights.

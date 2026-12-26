@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+jobs:
+  verify:
+    name: Check, Test, Clippy & Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: clippy
+
+      - name: Reject CRLF line endings
+        run: |
+          if git ls-files -z | xargs -0 grep -lI $'\r'; then
+            echo "::error::CRLF line endings found in the files above; convert them to LF"
+            exit 1
+          fi
+
+      - name: Verify Dockerfile COPY sources exist
+        run: bash scripts/ci_dockerfile_check.sh
+
+      - name: Check workspace & reference EDL
+        run: |
+          cargo check --workspace
+          cargo run -p edsc-cli -- check examples/autosaas_micro_1k.edl
+
+      - name: Run workspace tests
+        run: cargo test --workspace
+
+      - name: Boot test (daemon reaches /healthz)
+        run: bash scripts/ci_boot_test.sh target/debug/edsc
+
+      - name: Clippy zero-warnings guard
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Security advisory audit
+        run: |
+          for attempt in 1 2 3; do
+            rm -rf /tmp/rustsec-advisory-db
+            if git clone --depth=1 https://github.com/RustSec/advisory-db.git /tmp/rustsec-advisory-db; then
+              break
+            fi
+            [ "$attempt" -lt 3 ] && sleep 3 || exit 1
+          done
+          cargo audit --db /tmp/rustsec-advisory-db --no-fetch

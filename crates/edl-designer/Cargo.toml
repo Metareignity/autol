@@ -1,0 +1,22 @@
+[package]
+name = "edl-designer"
+version = "0.1.0"
+edition = "2021"
+license = "FSL-1.1-Apache-2.0"
+
+[dependencies]
+edl-ast = { path = "../edl-ast" }
+edl-parser = { path = "../edl-parser" }
+edl-checker = { path = "../edl-checker" }
+edl-ir = { path = "../edl-ir" }
+edl-linker = { path = "../edl-linker" }
+edl-kernel = { path = "../edl-kernel" }
+edl-proof = { path = "../edl-proof" }
+edl-judges = { path = "../edl-judges" }
+ed25519-dalek = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

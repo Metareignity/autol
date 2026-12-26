@@ -1,0 +1,98 @@
+@enterprise MultiAgentCorp {
+    $ledger Treasury<USD> { init: 1000000, floor: 50000, burn_rate_daily: 2500, role: operating }
+    $ledger CloudSpend<USD> { init: 100000, floor: 5000 }
+
+    #entity FeatureTicket { id: string, priority: int }
+    ~fsm #FeatureTicket: [BACKLOG -> SPEC -> IMPLEMENTATION -> SECURITY_AUDIT -> DEPLOYED] end: [DEPLOYED]
+
+    !constitution SolvencyAndSeparationGuard {
+        invariant: $Treasury >= 50000
+        audit_sep: *payment_architect.driver != *security_officer.driver
+    }
+
+    *ai fullstack_engineer {
+        headcount: 3
+        shifts: 3
+        wage_daily: 450
+        level: "L5"
+        workspace: "target/workspaces/fullstack"
+        persistence: durable
+        allow_tools: ["github:*", "cargo:*", "filesystem:read*"]
+        deny_tools: ["stripe:*", "shell:rm*"]
+        spend_cap: $Treasury => 5000
+        driver: "antigravity-worker-1"
+        ~dist {
+            latency: LogNormal(2.0, 0.4),
+            pass: Beta(9.2, 0.8),
+            cost: Gamma(10.0, 2.0)
+        }
+    }
+
+    *ai payment_architect {
+        headcount: 2
+        shifts: 2
+        wage_daily: 650
+        level: "L6"
+        workspace: "target/workspaces/payments"
+        persistence: durable
+        allow_tools: ["stripe:*", "github:create_pr"]
+        deny_tools: ["filesystem:write*"]
+        spend_cap: $Treasury => 20000
+        driver: "antigravity-worker-2"
+        ~dist {
+            latency: LogNormal(2.5, 0.5),
+            pass: Beta(9.6, 0.4),
+            cost: Gamma(15.0, 3.0)
+        }
+    }
+
+    *human security_officer {
+        headcount: 1
+        shifts: 1
+        wage_daily: 1200
+        level: "Director"
+        workspace: "target/workspaces/security"
+        persistence: durable
+        allow_tools: ["*"]
+        deny_tools: []
+        driver: "human"
+        ~dist {
+            latency: LogNormal(3.0, 0.6),
+            pass: Beta(9.9, 0.1),
+            cost: Gamma(20.0, 5.0)
+        }
+    }
+
+    #FeatureTicket<BACKLOG> -> *fullstack_engineer
+        spend: $Treasury => 150
+        ok: -> #FeatureTicket<SPEC>
+        err: ?escalate -> #FeatureTicket<BACKLOG>
+
+    #FeatureTicket<SPEC> -> *payment_architect
+        spend: $Treasury => 300
+        ok: -> #FeatureTicket<IMPLEMENTATION>
+        err: ?escalate -> #FeatureTicket<SPEC>
+
+    #FeatureTicket<IMPLEMENTATION> -> *security_officer
+        guard: !constitution.SolvencyAndSeparationGuard
+        ok: -> #FeatureTicket<SECURITY_AUDIT>
+        err: ?escalate -> #FeatureTicket<SPEC>
+
+    #FeatureTicket<SECURITY_AUDIT> -> #FeatureTicket<DEPLOYED>
+        settle_net: $Treasury => $CloudSpend (250)
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    *human offboarding_steward {
+        headcount: 1
+        shifts: 1
+        wage_daily: 0
+        driver: "human"
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(1.0, 0.2) }
+    }
+    #TerminationWorkflow<INITIATED> -> *offboarding_steward
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "namespace_separator": "__",
+  "servers": [
+    {
+      "name": "fs",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+      "always_expose": true
+    },
+    {
+      "name": "github",
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"],
+      "always_expose": false
+    },
+    {
+      "name": "stripe",
+      "command": "npx",
+      "args": ["-y", "@stripe/mcp-server"],
+      "always_expose": false,
+      "cost_ledger": "Treasury",
+      "cost_per_call": 100
+    },
+    {
+      "name": "canva",
+      "command": "npx",
+      "args": ["-y", "@canva/mcp-server"],
+      "always_expose": ["generate_slide"]
+    }
+  ]
+}
