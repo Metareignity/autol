@@ -4,9 +4,9 @@ Thank you for your interest in contributing to AutoL.
 
 ## Contributor License Agreement (CLA)
 
-Because this repository uses a split license (`Apache-2.0` for `edl-ast`, `edl-parser`, `edl-checker`, and `edl-ir`; `FSL-1.1-Apache-2.0` for the remaining 20 crates) and Metareignity operates separate commercial/cloud distributions, **all external contributors must agree to a Contributor License Agreement (CLA)** (plus sign off commits with `git commit -s` for Developer Certificate of Origin tracking) before pull requests can be merged.
+Because this repository uses a split license (`Apache-2.0` for `edl-ast`, `edl-parser`, `edl-checker`, and `edl-ir`; `FSL-1.1-Apache-2.0` for the remaining 20 crates) and Metareignity operates separate commercial/cloud distributions, **all external contributors must agree to [CLA.md](CLA.md)** (and sign off commits with `git commit -s`) before pull requests can be merged.
 
-By submitting a pull request prior to formal CLA automation being enabled, you represent that your contribution is your original work and that you have the right to submit it under the applicable crate license (`Apache-2.0` or `FSL-1.1-Apache-2.0`) — maintainers will confirm CLA execution before merge.
+In each pull request description, include `I have read the CLA Document (CLA.md) and hereby sign the CLA.` — maintainers verify CLA acceptance before merge.
 
 ## Architecture & Coding Standards
 

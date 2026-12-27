@@ -9,11 +9,48 @@
 ![Unsafe Code](https://img.shields.io/badge/unsafe_code-forbidden-059669?style=flat-square)
 ![Interface](https://img.shields.io/badge/interface-100%25_headless-475569?style=flat-square)
 
-**Write an enterprise once in EDL. Verify its invariants before deployment. Simulate it across parallel timelines. Run it as a fail-closed, replay-pure Rust daemon.**
+**Stop AI agents from draining budgets, skipping approvals, or breaking audit rules — as a compile error, not a prompt.**
+
+Write an enterprise's ledgers, approvals, roles, and invariants once in EDL. Verify them before deployment. Simulate them across parallel timelines. Run them as a fail-closed, replay-pure Rust daemon.
 
 ---
 
-**Jump to:** [Why AutoL](#why-autol) · [See EDL](#see-edl-in-10-seconds) · [Quickstart](#try-it-in-2-minutes-offline-zero-keys) · [Live Daemon](#boot--smoke-check-the-live-control-plane) · [CLI Reference](#cli-reference) · [Architecture](#architecture) · [Licensing](#licensing) · [Status & Limits](#status--limitations)
+**Jump to:** [Catch a Bug First](#catch-a-bug-before-runtime) · [See EDL](#see-edl-in-10-seconds) · [Quickstart](#try-it-in-2-minutes-offline-zero-keys) · [Managed Cloud](#managed-cloud--early-access) · [CLI Reference](#cli-reference) · [Architecture](#architecture) · [Licensing](#licensing) · [Status & Limits](#status--limitations)
+
+---
+
+## Catch a Bug Before Runtime
+
+Give an AI agent wildcard treasury access and forget offboarding revocation in `bad_ai.edl`:
+
+```edl
+@enterprise BadAiDemo {
+    $ledger Treasury<USD> { init: 50000, floor: 10000, role: operating }
+
+    #entity Payout { id: string }
+    ~fsm #Payout: [OPEN -> PAID] end: [PAID]
+
+    *ai RogueBot {
+        driver: "llm-agent"
+        allow_tools: ["treasury:*"]
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(9.0, 1.0), cost: Gamma(1.0, 1.0) }
+    }
+
+    #Payout<OPEN> -> *RogueBot
+        spend: $Treasury => 25000
+        ok: -> #Payout<PAID>
+        err: ?escalate -> #Payout<OPEN>
+}
+```
+
+Run `edsc check bad_ai.edl` — it refuses to compile before an agent ever executes:
+
+```text
+==> Static Verification: bad_ai.edl
+Verification failed with 2 error(s):
+  [E2003] (line 1): Compulsory compliance (SOC 2 CC6.2 / SOX): enterprises with *ai actors must declare at least one !revoke_on termination revocation rule
+  [E2001] (line 7): Compulsory compliance (SOX 404 SoD): *ai RogueBot may not grant treasury access without deny_tools or capped *human dual-control SoD
+```
 
 ---
 
@@ -87,20 +124,17 @@ Excerpt adapted from [examples/micro_software_corp.edl](examples/micro_software_
 
 Every command below runs locally on a fresh clone with **no Docker, no API keys, and no external connector catalog**.
 
-### Prerequisites
-- Rust stable toolchain (`cargo`, `rustc`, `clippy`)
-- ~5–8 GB free disk space for compiling dependencies (`wasmtime` / `cranelift`)
-- Optional: `cargo-audit` for advisory scanning
+### 1. Download a Prebuilt Binary or Build From Source
 
-### 1. Build or Install
+- **Prebuilt binaries (recommended, ~5 seconds):** Download `edsc` + SHA-256 checksums for **Linux (`x86_64`)**, **macOS (`aarch64`)**, or **Windows (`x86_64`)** from [GitHub Releases](https://github.com/Metareignity/autol/releases).
 
 ```bash
-# Option A: Build in place
+# Or build from source (requires Rust stable + ~5–8 GB free disk space for wasmtime/cranelift)
 cargo build -p edsc-cli
 # Linux/macOS binary: ./target/debug/edsc
 # Windows binary:     .\target\debug\edsc.exe
 
-# Option B: Install onto PATH
+# Or install onto PATH
 cargo install --path crates/edsc-cli
 ```
 
@@ -259,6 +293,13 @@ Managed/hosted cloud infrastructure and live enterprise designs live in separate
 
 ---
 
+## Managed Cloud & Early Access
+
+- **Self-host free:** Run `edsc` locally or on your own infrastructure under `Apache-2.0` (core compiler crates) and `FSL-1.1-Apache-2.0` (platform crates).
+- **Need dedicated managed hosting, HA Raft, external KMS, or workflow design review?** Request early access or book a guided setup at **[metareignity.com](https://metareignity.com)**.
+
+---
+
 ## Status & Limitations
 
 - **Heuristics vs proofs:** `edl-judges` (`perfection-test`) runs AST/IR **heuristics**, not formal proofs. Model checking lives in `edl-proof`.
@@ -271,4 +312,4 @@ Managed/hosted cloud infrastructure and live enterprise designs live in separate
 
 ## Community & Docs
 
-[AGENTS.md](AGENTS.md) · [MATHEMATICAL_AXIOMS.md](MATHEMATICAL_AXIOMS.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [TRADEMARKS.md](TRADEMARKS.md) · [NOTICE](NOTICE)
+[AGENTS.md](AGENTS.md) · [MATHEMATICAL_AXIOMS.md](MATHEMATICAL_AXIOMS.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CLA.md](CLA.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [TRADEMARKS.md](TRADEMARKS.md) · [NOTICE](NOTICE)
