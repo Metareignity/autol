@@ -714,8 +714,42 @@ struct AxumAppState {
     request_timeout: Duration,
 }
 
+fn allowed_cors_origin(req_origin: Option<&str>) -> Option<String> {
+    let origin = req_origin?.trim();
+    if origin.is_empty() {
+        return None;
+    }
+    let allowlist = std::env::var("EDSC_ALLOWED_ORIGINS").ok()?;
+    allowlist
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty() && *entry != "*")
+        .find(|entry| *entry == origin)
+        .map(str::to_string)
+}
+
+fn apply_cors_headers(
+    mut builder: axum::http::response::Builder,
+    req_origin: Option<&str>,
+) -> axum::http::response::Builder {
+    if let Some(matched) = allowed_cors_origin(req_origin) {
+        builder = builder
+            .header(axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, matched)
+            .header(axum::http::header::VARY, "Origin")
+            .header(
+                axum::http::header::ACCESS_CONTROL_ALLOW_METHODS,
+                "GET, POST, OPTIONS",
+            )
+            .header(
+                axum::http::header::ACCESS_CONTROL_ALLOW_HEADERS,
+                "Content-Type, Authorization, X-Internal-Gateway-Key",
+            );
+    }
+    builder
+}
+
 fn build_axum_response(status_code: u16, content_type: &str, body: Vec<u8>) -> axum::response::Response {
-    build_axum_response_with_path(status_code, content_type, body, "", None)
+    build_axum_response_with_path(status_code, content_type, body, "", None, None)
 }
 
 fn build_axum_response_with_path(
@@ -724,22 +758,15 @@ fn build_axum_response_with_path(
     body: Vec<u8>,
     path: &str,
     retry_after_sec: Option<u64>,
+    req_origin: Option<&str>,
 ) -> axum::response::Response {
     let status = axum::http::StatusCode::from_u16(status_code)
         .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
     let mut builder = axum::response::Response::builder()
         .status(status)
         .header(axum::http::header::CONTENT_TYPE, content_type)
-        .header(axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .header(axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        .header(
-            axum::http::header::ACCESS_CONTROL_ALLOW_METHODS,
-            "GET, POST, OPTIONS",
-        )
-        .header(
-            axum::http::header::ACCESS_CONTROL_ALLOW_HEADERS,
-            "Content-Type, Authorization, X-Internal-Gateway-Key",
-        );
+        .header(axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    builder = apply_cors_headers(builder, req_origin);
     if path.starts_with("/api/") || path.starts_with("/gateway/") {
         builder = builder.header(axum::http::header::CACHE_CONTROL, "no-store");
     }
@@ -749,6 +776,97 @@ fn build_axum_response_with_path(
     builder.body(axum::body::Body::from(body)).unwrap_or_else(|_| {
         axum::response::Response::new(axum::body::Body::from("Internal Response Error"))
     })
+}
+
+fn build_sse_snapshot(state: &ServerRuntimeState) -> ((u64, usize, u64, bool), String) {
+    let ready = state.is_ready();
+    let k = read_lock(&state.kernel);
+    let wal_seq = k.wal.next_seq.saturating_sub(1);
+    let pending_tasks = k.list_pending_tasks().len();
+    let clock_sec = k.clock_sec as u64;
+    let mut ledger_balances = std::collections::BTreeMap::new();
+    let mut all_floors_intact = true;
+    for p in &k.net.places {
+        if let PlaceKind::LinearLedger { balance, floor, .. } = p.kind {
+            ledger_balances.insert(p.name.clone(), balance);
+            if balance < floor {
+                all_floors_intact = false;
+            }
+        }
+    }
+    let payload = json!({
+        "enterprise": k.net.name,
+        "wal_seq": wal_seq,
+        "clock_sec": k.clock_sec,
+        "pending_tasks": pending_tasks,
+        "ledger_balances": ledger_balances,
+        "all_floors_intact": all_floors_intact,
+        "ready": ready,
+    });
+    let frame = format!(
+        "event: snapshot\nid: {}\ndata: {}\n\n",
+        wal_seq,
+        serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string())
+    );
+    ((wal_seq, pending_tasks, clock_sec, ready), frame)
+}
+
+struct SseSnapshotStream {
+    state: Arc<ServerRuntimeState>,
+    sent_header: bool,
+    last_key: Option<(u64, usize, u64, bool)>,
+    interval: tokio::time::Interval,
+}
+
+impl SseSnapshotStream {
+    fn new(state: Arc<ServerRuntimeState>, period: Duration) -> Self {
+        let mut interval = tokio::time::interval(period);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        Self {
+            state,
+            sent_header: false,
+            last_key: None,
+            interval,
+        }
+    }
+}
+
+impl futures_core::Stream for SseSnapshotStream {
+    type Item = Result<axum::body::Bytes, std::convert::Infallible>;
+
+    fn poll_next(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Self::Item>> {
+        if !self.sent_header {
+            self.sent_header = true;
+            let (key, frame) = build_sse_snapshot(&self.state);
+            self.last_key = Some(key);
+            let initial = format!("retry: 2000\n\n{}", frame);
+            return std::task::Poll::Ready(Some(Ok(axum::body::Bytes::from(initial))));
+        }
+        match std::pin::Pin::new(&mut self.interval).poll_tick(cx) {
+            std::task::Poll::Pending => std::task::Poll::Pending,
+            std::task::Poll::Ready(_) => {
+                let (key, frame) = build_sse_snapshot(&self.state);
+                if self.last_key == Some(key) {
+                    std::task::Poll::Ready(Some(Ok(axum::body::Bytes::from_static(
+                        b": keepalive\n\n",
+                    ))))
+                } else {
+                    self.last_key = Some(key);
+                    std::task::Poll::Ready(Some(Ok(axum::body::Bytes::from(frame))))
+                }
+            }
+        }
+    }
+}
+
+fn query_has_flag(raw_path: &str, flag: &str) -> bool {
+    raw_path
+        .split_once('?')
+        .map(|(_, q)| q.split('&').any(|pair| pair == flag))
+        .unwrap_or(false)
 }
 
 async fn axum_dispatch_handler(
@@ -762,9 +880,21 @@ async fn axum_dispatch_handler(
         .map(|pq| pq.as_str().to_string())
         .unwrap_or_else(|| "/".to_string());
     let path = req.uri().path().to_string();
+    let req_origin = req
+        .headers()
+        .get(axum::http::header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
 
     if method == "OPTIONS" {
-        return build_axum_response(204, "text/plain", Vec::new());
+        return build_axum_response_with_path(
+            204,
+            "text/plain",
+            Vec::new(),
+            &path,
+            None,
+            req_origin.as_deref(),
+        );
     }
 
     // Lock-free Kubernetes/Coolify liveness and readiness fast-path on the async reactor.
@@ -811,6 +941,7 @@ async fn axum_dispatch_handler(
             })),
             &path,
             Some(1),
+            req_origin.as_deref(),
         );
     }
 
@@ -819,6 +950,40 @@ async fn axum_dispatch_handler(
         if let Ok(val_str) = v.to_str() {
             headers.insert(k.as_str().to_ascii_lowercase(), val_str.to_string());
         }
+    }
+
+    if method == "GET" && path == "/api/v1/events" {
+        if app.runtime.strict_auth {
+            if let Err((code, ct, body)) = require_strict_jwt(&headers, &app.runtime) {
+                return build_axum_response_with_path(
+                    code,
+                    &ct,
+                    body,
+                    &path,
+                    None,
+                    req_origin.as_deref(),
+                );
+            }
+        }
+        let mut builder = axum::response::Response::builder()
+            .status(axum::http::StatusCode::OK)
+            .header(axum::http::header::CONTENT_TYPE, "text/event-stream")
+            .header(axum::http::header::CACHE_CONTROL, "no-cache")
+            .header(axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+            .header("x-accel-buffering", "no");
+        builder = apply_cors_headers(builder, req_origin.as_deref());
+        let body = if query_has_flag(&raw_path, "once=1") {
+            let (_, frame) = build_sse_snapshot(&app.runtime);
+            axum::body::Body::from(format!("retry: 2000\n\n{}", frame))
+        } else {
+            axum::body::Body::from_stream(SseSnapshotStream::new(
+                app.runtime.clone(),
+                Duration::from_secs(2),
+            ))
+        };
+        return builder.body(body).unwrap_or_else(|_| {
+            axum::response::Response::new(axum::body::Body::from("Internal Response Error"))
+        });
     }
 
     let body_bytes = match axum::body::to_bytes(req.into_body(), MAX_HTTP_BODY_BYTES + 1).await {
@@ -863,6 +1028,7 @@ async fn axum_dispatch_handler(
                 })),
                 &path,
                 Some(1),
+                req_origin.as_deref(),
             );
         }
     };
@@ -877,15 +1043,21 @@ async fn axum_dispatch_handler(
     )
     .await
     {
-        Ok(Ok((code, content_type, body))) => {
-            build_axum_response_with_path(code, &content_type, body, &resp_path, None)
-        }
+        Ok(Ok((code, content_type, body))) => build_axum_response_with_path(
+            code,
+            &content_type,
+            body,
+            &resp_path,
+            None,
+            req_origin.as_deref(),
+        ),
         Ok(Err(e)) => build_axum_response_with_path(
             500,
             "application/json",
             json_vec(&json!({ "error": "INTERNAL_ERROR", "message": e.to_string() })),
             &resp_path,
             None,
+            req_origin.as_deref(),
         ),
         Err(_) => build_axum_response_with_path(
             504,
@@ -896,6 +1068,7 @@ async fn axum_dispatch_handler(
             })),
             &resp_path,
             Some(1),
+            req_origin.as_deref(),
         ),
     }
 }

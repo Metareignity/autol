@@ -23,11 +23,12 @@ Follow the 3-mode ladder (**Sandbox → Local Live → Production/Cloud**). Keep
      edsc check .autol/enterprise.edl
      ```
 3. Call `agent_mcp_presets` and `agent_connect_tools` to wire open MCP servers (all `"always_expose": false` behind `mcp_tool_search`) and custom `@ingress`/`@egress` connectors.
-4. Call `agent_sandbox_replay` to run static verification, Monte Carlo survival simulation, and deterministic in-memory `LiveCloudKernel` replay — returns a secret-free SHA-256 receipt with zero API keys or network calls.
+4. Call `agent_sandbox_replay` (or `agent_export_proof_card` / `edsc proof-card .autol/enterprise.edl`) to run static verification, Monte Carlo survival simulation, and deterministic in-memory `LiveCloudKernel` replay — emits a secret-free SHA-256 Proof Card with zero API keys or network calls.
+   - IDE wiring (dry-run by default): `edsc connect --target cursor,claude` (add `--apply` to merge atomically with `.bak` backup).
 
 ### Mode 2: Local Live (Host-Worker MCP Pull by Default)
 1. Prefer **Host-Worker MCP Pull** (`edsc mcp .autol/enterprise.edl --data-dir .autol/state --upstreams .autol/mcp_upstreams.json`) so the user's open IDE session pulls tasks via `autol_claim_task` / `autol_submit_task` instead of spawning unattended consumer-subscription CLI subprocesses.
-2. Only one process can hold `<data-dir>` at a time (`<data-dir>/instance.lock` enforces WAL safety automatically).
+2. Only one process can hold `<data-dir>` at a time (`<data-dir>/instance.lock` enforces WAL safety automatically). For detached background execution, use `edsc up .autol/enterprise.edl`, `edsc status`, and `edsc down`.
 3. For real unattended runs, supply dedicated provider API keys (`EDSC_ANTHROPIC_API_KEY`, `EDSC_OPENAI_API_KEY`, etc.) or approved headless runners.
 
 ### Mode 3: Production / Cloud

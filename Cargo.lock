@@ -950,6 +950,7 @@ dependencies = [
  "edl-telemetry",
  "edl-wasm-guard",
  "edsc-operator",
+ "futures-core",
  "hmac",
  "rand 0.8.8",
  "rayon",

@@ -572,6 +572,88 @@ pub(crate) enum Commands {
         #[arg(long, default_value_t = false)]
         pure_designer: bool,
     },
+    /// Safely preview (dry-run) or apply (--apply) pure-designer MCP config into IDE project files with .bak backup
+    Connect {
+        /// Comma-separated target(s): cursor, claude, gemini, antigravity, codex, or all
+        #[arg(long, default_value = "cursor,claude")]
+        target: String,
+        /// Project root directory (writes project-local config only; never touches global home configs)
+        #[arg(long, default_value = ".")]
+        project_root: PathBuf,
+        /// Command binary written into MCP config
+        #[arg(long, default_value = "edsc")]
+        command: String,
+        /// MCP server key name
+        #[arg(long, default_value = "autol-designer")]
+        name: String,
+        /// Apply changes atomically with .bak backup (omitting runs dry-run preview only)
+        #[arg(long, default_value_t = false)]
+        apply: bool,
+    },
+    /// Start a detached local `edsc daemon` owning <data-dir>/instance.lock and writing <data-dir>/daemon.log
+    Up {
+        /// Path to the .edl enterprise design file
+        file: PathBuf,
+        /// Durable state/lock/log directory
+        #[arg(long, default_value = ".autol/state")]
+        data_dir: PathBuf,
+        /// Loopback HTTP port
+        #[arg(short, long, default_value_t = 8080)]
+        port: u16,
+        /// Enable strict production controls
+        #[arg(long, default_value_t = false)]
+        production: bool,
+        /// Optional .env file passed through to daemon
+        #[arg(long)]
+        env_file: Option<PathBuf>,
+        /// Optional mcp_upstreams.json file passed through to daemon
+        #[arg(long)]
+        upstreams: Option<PathBuf>,
+        /// Optional KMS provider passed through to daemon
+        #[arg(long)]
+        kms_provider: Option<String>,
+        /// Seconds to wait for /healthz readiness
+        #[arg(long, default_value_t = 20)]
+        timeout_sec: u64,
+    },
+    /// Inspect status, OS lock ownership, and /healthz + /readyz for a local daemon
+    Status {
+        /// Durable state/lock/log directory
+        #[arg(long, default_value = ".autol/state")]
+        data_dir: PathBuf,
+    },
+    /// Stop a detached local daemon registered in <data-dir>/daemon.json and wait for lock release
+    Down {
+        /// Durable state/lock/log directory
+        #[arg(long, default_value = ".autol/state")]
+        data_dir: PathBuf,
+        /// Seconds to wait for OS lock release
+        #[arg(long, default_value_t = 10)]
+        timeout_sec: u64,
+    },
+    /// Emit a shareable, secret-free Proof Card (JSON or Markdown) from deterministic sandbox replay
+    ProofCard {
+        /// Path to the .edl enterprise design file
+        file: PathBuf,
+        /// Output format: "markdown" or "json"
+        #[arg(long, default_value = "markdown")]
+        format: String,
+        /// Optional output file path (e.g. .autol/proof/proof_card.md)
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// Monte Carlo runs
+        #[arg(long, default_value_t = 50)]
+        runs: usize,
+        /// Simulation horizon in simulated days
+        #[arg(long, default_value_t = 30.0)]
+        horizon: f64,
+        /// Deterministic seed
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+        /// Mock ingress events injected into entry queue(s)
+        #[arg(long, default_value_t = 2)]
+        mock_events: u64,
+    },
     /// Search, inspect, provision, and convert connectors from an external catalog (EDSC_CONNECTORS_CATALOG) to EDL
     Connectors {
         /// Keyword search across connector IDs, names, categories, and actions

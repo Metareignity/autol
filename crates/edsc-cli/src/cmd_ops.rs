@@ -1390,6 +1390,162 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                 exit(1);
             }
         }
+        Commands::Connect {
+            target,
+            project_root,
+            command,
+            name,
+            apply,
+        } => {
+            let targets = match edsc_cli::IdeTarget::parse_list(&target) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("[CONNECT ERROR] {}", e);
+                    exit(1);
+                }
+            };
+            match edsc_cli::connect_ide_targets(&project_root, &targets, &command, &name, apply) {
+                Ok(report) => {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&report)
+                            .unwrap_or_else(|_| format!("{:?}", report))
+                    );
+                }
+                Err(e) => {
+                    eprintln!("[CONNECT ERROR] {}", e);
+                    exit(1);
+                }
+            }
+        }
+        Commands::Up {
+            file,
+            data_dir,
+            port,
+            production,
+            env_file,
+            upstreams,
+            kms_provider,
+            timeout_sec,
+        } => {
+            if let Err(e) = load_and_verify(&file) {
+                eprintln!("{}", e);
+                exit(1);
+            }
+            let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("edsc"));
+            let opts = edsc_cli::DaemonStartOptions {
+                edl_path: file,
+                data_dir,
+                port,
+                production,
+                env_file,
+                upstreams,
+                kms_provider,
+                ready_timeout: std::time::Duration::from_secs(timeout_sec.max(1)),
+            };
+            match edsc_cli::start_detached_daemon(&exe, &opts) {
+                Ok(meta) => {
+                    let payload = serde_json::json!({
+                        "status": "started",
+                        "pid": meta.pid,
+                        "port": meta.port,
+                        "url": format!("http://127.0.0.1:{}", meta.port),
+                        "data_dir": meta.data_dir,
+                        "log_path": meta.log_path,
+                        "production": meta.production,
+                    });
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&payload)
+                            .unwrap_or_else(|_| payload.to_string())
+                    );
+                }
+                Err(e) => {
+                    eprintln!("[UP ERROR] {}", e);
+                    exit(1);
+                }
+            }
+        }
+        Commands::Status { data_dir } => {
+            let report = edsc_cli::inspect_daemon_status(&data_dir);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report)
+                    .unwrap_or_else(|_| format!("{:?}", report))
+            );
+            if !report.running {
+                exit(1);
+            }
+        }
+        Commands::Down {
+            data_dir,
+            timeout_sec,
+        } => match edsc_cli::stop_detached_daemon(&data_dir, std::time::Duration::from_secs(timeout_sec.max(1))) {
+            Ok(meta) => {
+                let payload = serde_json::json!({
+                    "status": "stopped",
+                    "pid": meta.pid,
+                    "port": meta.port,
+                    "data_dir": meta.data_dir,
+                });
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&payload)
+                        .unwrap_or_else(|_| payload.to_string())
+                );
+            }
+            Err(e) => {
+                eprintln!("[DOWN ERROR] {}", e);
+                exit(1);
+            }
+        },
+        Commands::ProofCard {
+            file,
+            format,
+            out,
+            runs,
+            horizon,
+            seed,
+            mock_events,
+        } => {
+            let req = edsc_cli::SandboxReplayRequest {
+                edl_source: None,
+                edl_path: Some(file),
+                runs,
+                horizon_sec: horizon,
+                seed,
+                mock_events,
+            };
+            let card = match edsc_cli::build_proof_card(&req) {
+                Ok(c) => c,
+                Err(e) => {
+                    eprintln!("[PROOF CARD ERROR] {}", e);
+                    exit(1);
+                }
+            };
+            let rendered = match format.trim().to_ascii_lowercase().as_str() {
+                "json" => serde_json::to_string_pretty(&card).unwrap_or_default(),
+                "markdown" | "md" => card.markdown.clone(),
+                other => {
+                    eprintln!("[PROOF CARD ERROR] Unknown --format '{}'. Valid values: markdown, json", other);
+                    exit(1);
+                }
+            };
+            if let Some(out_path) = out {
+                if let Some(parent) = out_path.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        let _ = fs::create_dir_all(parent);
+                    }
+                }
+                if let Err(e) = fs::write(&out_path, &rendered) {
+                    eprintln!("[PROOF CARD ERROR] Failed writing {}: {}", out_path.display(), e);
+                    exit(1);
+                }
+                println!("Wrote proof card to {}", out_path.display());
+            } else {
+                print!("{}", rendered);
+            }
+        }
         Commands::Connectors {
             search,
             tool,

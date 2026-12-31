@@ -1,9 +1,11 @@
 pub mod agent_scaffold;
 pub mod ai_act;
 pub mod bootstrap;
+pub mod daemon_ctl;
 pub mod feature_spec;
 pub mod host_audit;
 pub mod http_client;
+pub mod ide_connect;
 pub mod instance_lock;
 pub mod k8s_client;
 pub mod lsp;
@@ -20,13 +22,21 @@ pub mod world_sim;
 pub mod worm_mirror;
 
 pub use agent_scaffold::{
-    connect_external_tools, connector_to_edl, export_all_connectors_edl, list_blueprints,
-    list_mcp_presets, run_sandbox_replay, scaffold_enterprise,
+    build_proof_card, connect_external_tools, connector_to_edl, export_all_connectors_edl,
+    list_blueprints, list_mcp_presets, run_sandbox_replay, scaffold_enterprise,
     verify_all_connectors_compile_in_memory, write_autol_workspace, write_scaffold_dir,
     AgentMcpServer, AgentScaffoldError, AutolWorkspacePaths, BlueprintSummary,
     ConnectorEdlExportSummary, EgressConnectorSpec, EnterpriseScaffoldSpec, IngressConnectorSpec,
-    McpPresetEntry, SandboxReplayReceipt, SandboxReplayRequest, ScaffoldBundle,
+    McpPresetEntry, ProofCard, SandboxReplayReceipt, SandboxReplayRequest, ScaffoldBundle,
     UpstreamServerSpec,
+};
+pub use daemon_ctl::{
+    inspect_daemon_status, start_detached_daemon, stop_detached_daemon, DaemonCtlError,
+    DaemonMetadata, DaemonStartOptions, DaemonStatusReport, DAEMON_LOG_FILENAME,
+    DAEMON_META_FILENAME,
+};
+pub use ide_connect::{
+    connect_ide_targets, IdeConnectEntryReport, IdeConnectError, IdeConnectReport, IdeTarget,
 };
 pub use instance_lock::{
     acquire_data_dir_lock, DataDirLock, InstanceLockError, InstanceLockInfo,

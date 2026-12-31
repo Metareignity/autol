@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "description": "Deterministic runtime and compiler for autonomous AI/human enterprises (edsc).",
+  "homepage": "https://github.com/Metareignity/autol",
+  "license": "Apache-2.0 AND FSL-1.1-Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Metareignity/autol/releases/download/v0.1.0/edsc-v0.1.0-x86_64-pc-windows-msvc.zip",
+      "hash": "e656427cc2cf803063633a0d8f29537816a997053dc7efa57094aa9c454fd34c",
+      "extract_dir": "edsc-v0.1.0-x86_64-pc-windows-msvc"
+    }
+  },
+  "bin": "edsc.exe",
+  "checkver": {
+    "github": "https://github.com/Metareignity/autol"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Metareignity/autol/releases/download/v$version/edsc-v$version-x86_64-pc-windows-msvc.zip",
+        "extract_dir": "edsc-v$version-x86_64-pc-windows-msvc"
+      }
+    }
+  }
+}
