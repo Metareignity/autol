@@ -532,9 +532,12 @@ pub(crate) enum Commands {
     Init {
         /// PascalCase enterprise name (e.g. AcmeAutonomousCorp)
         name: String,
-        /// Preset: "saas", "ecommerce", "agency", or "custom"
+        /// Blueprint/preset: "support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", or "custom"
         #[arg(long, default_value = "saas")]
         preset: String,
+        /// Output layout: "flat" (writes directly to --output-dir) or "autol" (isolates inside <output-dir>/.autol/)
+        #[arg(long, default_value = "flat")]
+        layout: String,
         /// Ledger currency unit (e.g. USD, EUR, CRD)
         #[arg(long, default_value = "USD")]
         currency: String,
@@ -554,7 +557,7 @@ pub(crate) enum Commands {
         #[arg(long)]
         egress: Vec<String>,
     },
-    /// Launch unified Agent MCP server over stdio (scaffold, connect unlimited connectors/MCPs, sim-world, bootstrap)
+    /// Launch unified Agent MCP server over stdio (scaffold, connect unlimited connectors/MCPs, sandbox replay; add --pure-designer for untrusted chat sessions)
     AgentMcp {
         /// Optional default .edl design file loaded into Designer workspace context
         #[arg(short, long)]
@@ -565,6 +568,9 @@ pub(crate) enum Commands {
         /// Key ID recorded in signer_key_id when --sign-key is provided
         #[arg(long, default_value = "designer-steward")]
         key_id: String,
+        /// Restrict MCP surface strictly to pure design/simulation tools (blocks sim-world subprocesses, bootstrap keygen, and vault provisioning)
+        #[arg(long, default_value_t = false)]
+        pure_designer: bool,
     },
     /// Search, inspect, provision, and convert connectors from an external catalog (EDSC_CONNECTORS_CATALOG) to EDL
     Connectors {

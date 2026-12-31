@@ -4,14 +4,18 @@ use crate::bootstrap::{bootstrap_live_enterprise, parse_env_pairs};
 use crate::world_sim::{run_high_fidelity_world_sim, WorldSimConfig};
 use edl_ast::EnterpriseAst;
 use edl_checker::check_ast;
-use edl_designer::{DesignerJsonRpcRequest, DesignerJsonRpcResponse, DesignerMcpServer};
+use edl_designer::{
+    DesignerCompiler, DesignerJsonRpcRequest, DesignerJsonRpcResponse, DesignerMcpServer,
+};
 use edl_gateway::{
     dispatch_provision_json, global_connector_vault, set_global_connector_vault, AlwaysExpose,
     AutonomousProvisioner, ConnectorCatalog, ConnectorDef, ConnectorVault, JsonRpcError,
     JsonRpcResponse, McpUpstreamConfig,
 };
-use edl_linker::CyberneticPetriNet;
+use edl_ir::PlaceKind;
+use edl_linker::{sha256_hex, CyberneticPetriNet};
 use edl_parser::parse_edl;
+use edl_runtime::{LiveCloudKernel, TaskSubmission};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -167,6 +171,337 @@ fn validate_compiled_edl(src: &str) -> Result<(EnterpriseAst, CyberneticPetriNet
     Ok((ast, net))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlueprintSummary {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub entity: String,
+    pub multi_role: bool,
+    pub audit_sep: bool,
+    pub revenue_loop: bool,
+    pub actors: Vec<String>,
+    pub default_ingress: Vec<String>,
+    pub default_egress: Vec<String>,
+    pub recommended_mcp_presets: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpPresetEntry {
+    pub name: String,
+    pub description: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub env_keys: Vec<String>,
+    pub always_expose: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutolWorkspacePaths {
+    pub autol_dir: PathBuf,
+    pub edl_path: PathBuf,
+    pub mcp_upstreams_path: PathBuf,
+    pub env_example_path: PathBuf,
+    pub state_dir: PathBuf,
+    pub proof_dir: PathBuf,
+    pub gitignore_path: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SandboxReplayRequest {
+    #[serde(default)]
+    pub edl_source: Option<String>,
+    #[serde(default)]
+    pub edl_path: Option<PathBuf>,
+    #[serde(default = "default_sandbox_runs")]
+    pub runs: usize,
+    #[serde(default = "default_sandbox_horizon")]
+    pub horizon_sec: f64,
+    #[serde(default = "default_sandbox_seed")]
+    pub seed: u64,
+    #[serde(default = "default_sandbox_mock_events")]
+    pub mock_events: u64,
+}
+
+fn default_sandbox_runs() -> usize {
+    50
+}
+
+fn default_sandbox_horizon() -> f64 {
+    30.0
+}
+
+fn default_sandbox_seed() -> u64 {
+    42
+}
+
+fn default_sandbox_mock_events() -> u64 {
+    2
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SandboxReplayReceipt {
+    pub enterprise_name: String,
+    pub topology_hash: String,
+    pub ruleset_version: u32,
+    pub check_passed: bool,
+    pub places_count: usize,
+    pub transitions_count: usize,
+    pub actors: Vec<String>,
+    pub audit_sep_count: usize,
+    pub monte_carlo_runs: usize,
+    pub monte_carlo_horizon_sec: f64,
+    pub survival_rate_pct: f64,
+    pub mean_ending_treasury: f64,
+    pub seed: u64,
+    pub mock_events_injected: u64,
+    pub transitions_executed: usize,
+    pub entry_queues: Vec<String>,
+    pub state_root_hash: String,
+    pub ledger_balances: BTreeMap<String, i128>,
+    pub all_floors_intact: bool,
+    pub proof_receipt_sha256: String,
+}
+
+struct MultiRoleBlueprint {
+    id: &'static str,
+    title: &'static str,
+    summary: &'static str,
+    entity: &'static str,
+    worker_name: &'static str,
+    verifier_name: &'static str,
+    verifier_driver: &'static str,
+    drafted_state: &'static str,
+    verified_state: &'static str,
+    worker_spend: i64,
+    verifier_spend: i64,
+    revenue_settle: i64,
+    ingress_tool: &'static str,
+    ingress_event: &'static str,
+    egress_tool: &'static str,
+    egress_action: &'static str,
+    mcp_presets: &'static [&'static str],
+}
+
+const MULTI_ROLE_BLUEPRINTS: &[MultiRoleBlueprint] = &[
+    MultiRoleBlueprint {
+        id: "support_pod",
+        title: "Autonomous Support Pod",
+        summary: "AI triages and resolves tickets, independent machine verifier checks policy compliance, human steward handles escalations, revenue settles to Treasury.",
+        entity: "Ticket",
+        worker_name: "TriageBot",
+        verifier_name: "PolicyVerifier",
+        verifier_driver: "policy-check-machine",
+        drafted_state: "TRIAGED",
+        verified_state: "VERIFIED",
+        worker_spend: 10,
+        verifier_spend: 5,
+        revenue_settle: 120,
+        ingress_tool: "helpdesk",
+        ingress_event: "ticket.created",
+        egress_tool: "helpdesk",
+        egress_action: "send_reply",
+        mcp_presets: &["slack", "linear", "postgres", "email_smtp"],
+    },
+    MultiRoleBlueprint {
+        id: "lead_agency",
+        title: "Lead-to-Invoice Agency",
+        summary: "AI drafts proposals and deliverables, independent QA machine validates before client delivery and invoicing, partner steward resolves exceptions.",
+        entity: "ClientBrief",
+        worker_name: "DeliveryBot",
+        verifier_name: "QaAuditor",
+        verifier_driver: "qa-contract-auditor",
+        drafted_state: "DRAFTED",
+        verified_state: "QA_PASSED",
+        worker_spend: 20,
+        verifier_spend: 5,
+        revenue_settle: 500,
+        ingress_tool: "crm",
+        ingress_event: "lead.qualified",
+        egress_tool: "email",
+        egress_action: "send_invoice",
+        mcp_presets: &["stripe", "linear", "slack", "email_smtp"],
+    },
+    MultiRoleBlueprint {
+        id: "micro_saas",
+        title: "Micro-SaaS Ops",
+        summary: "AI builds patches from paid ops events, independent test runner verifies invariants (audit_sep), founder steward approves escalations, subscription revenue settles.",
+        entity: "OpsEvent",
+        worker_name: "BuilderBot",
+        verifier_name: "TestVerifier",
+        verifier_driver: "ci-test-verifier",
+        drafted_state: "PATCHED",
+        verified_state: "VERIFIED",
+        worker_spend: 15,
+        verifier_spend: 5,
+        revenue_settle: 250,
+        ingress_tool: "stripe",
+        ingress_event: "invoice.paid",
+        egress_tool: "github",
+        egress_action: "open_release_note",
+        mcp_presets: &["stripe", "github", "postgres", "slack"],
+    },
+    MultiRoleBlueprint {
+        id: "content_desk",
+        title: "Content & Sponsor Desk",
+        summary: "AI drafts sponsored content from briefs, independent fact-checker machine verifies claims (audit_sep), editor steward handles escalations, sponsor fees settle.",
+        entity: "ContentPiece",
+        worker_name: "WriterBot",
+        verifier_name: "FactChecker",
+        verifier_driver: "fact-check-verifier",
+        drafted_state: "DRAFTED",
+        verified_state: "FACT_CHECKED",
+        worker_spend: 12,
+        verifier_spend: 4,
+        revenue_settle: 300,
+        ingress_tool: "cms",
+        ingress_event: "brief.created",
+        egress_tool: "cms",
+        egress_action: "publish_post",
+        mcp_presets: &["github", "slack", "stripe", "filesystem"],
+    },
+];
+
+fn normalize_preset_id(raw: &str) -> String {
+    raw.trim().to_ascii_lowercase().replace('-', "_")
+}
+
+fn find_multi_role_blueprint(preset: &str) -> Option<&'static MultiRoleBlueprint> {
+    let norm = normalize_preset_id(preset);
+    MULTI_ROLE_BLUEPRINTS.iter().find(|bp| bp.id == norm)
+}
+
+/// Lists all built-in starter blueprints (4 multi-role autonomous companies + 3 legacy presets).
+pub fn list_blueprints() -> Vec<BlueprintSummary> {
+    let mut out: Vec<BlueprintSummary> = MULTI_ROLE_BLUEPRINTS
+        .iter()
+        .map(|bp| BlueprintSummary {
+            id: bp.id.to_string(),
+            title: bp.title.to_string(),
+            summary: bp.summary.to_string(),
+            entity: bp.entity.to_string(),
+            multi_role: true,
+            audit_sep: true,
+            revenue_loop: true,
+            actors: vec![
+                bp.worker_name.to_string(),
+                bp.verifier_name.to_string(),
+                "PrincipalSteward".to_string(),
+            ],
+            default_ingress: vec![format!("{}:{}", bp.ingress_tool, bp.ingress_event)],
+            default_egress: vec![format!("{}:{}", bp.egress_tool, bp.egress_action)],
+            recommended_mcp_presets: bp.mcp_presets.iter().map(|s| (*s).to_string()).collect(),
+        })
+        .collect();
+    for (id, title, entity, summary, ing, eg) in [
+        (
+            "saas",
+            "Starter SaaS (Single-Worker)",
+            "CustomerRequest",
+            "Minimal single-worker SaaS loop with steward escalation.",
+            vec!["hubspot:lead.created", "chatwoot:conversation_created"],
+            vec!["email:send_summary"],
+        ),
+        (
+            "ecommerce",
+            "Starter E-Commerce (Single-Worker)",
+            "Order",
+            "Minimal paid-order fulfillment loop with steward escalation.",
+            vec!["shopify:order.paid"],
+            vec!["shopify:fulfill_order"],
+        ),
+        (
+            "agency",
+            "Starter Agency (Single-Worker)",
+            "ClientProject",
+            "Minimal single-worker agency delivery loop with steward escalation.",
+            vec!["linear:issue.created"],
+            vec!["slack:post_update"],
+        ),
+    ] {
+        out.push(BlueprintSummary {
+            id: id.to_string(),
+            title: title.to_string(),
+            summary: summary.to_string(),
+            entity: entity.to_string(),
+            multi_role: false,
+            audit_sep: false,
+            revenue_loop: false,
+            actors: vec!["OperatorSwarm".to_string(), "PrincipalSteward".to_string()],
+            default_ingress: ing.into_iter().map(str::to_string).collect(),
+            default_egress: eg.into_iter().map(str::to_string).collect(),
+            recommended_mcp_presets: vec!["filesystem".to_string(), "github".to_string()],
+        });
+    }
+    out
+}
+
+/// Standard open MCP server presets with `always_expose: false` so tools stay lazy behind `mcp_tool_search`.
+pub fn list_mcp_presets() -> Vec<McpPresetEntry> {
+    vec![
+        McpPresetEntry {
+            name: "filesystem".to_string(),
+            description: "Scoped local workspace file access via official stdio MCP server.".to_string(),
+            command: "npx".to_string(),
+            args: vec!["-y".to_string(), "@modelcontextprotocol/server-filesystem".to_string(), "./.autol/state".to_string()],
+            env_keys: Vec::new(),
+            always_expose: false,
+        },
+        McpPresetEntry {
+            name: "github".to_string(),
+            description: "GitHub repositories, issues, PRs, and release notes over MCP.".to_string(),
+            command: "npx".to_string(),
+            args: vec!["-y".to_string(), "@modelcontextprotocol/server-github".to_string()],
+            env_keys: vec!["GITHUB_PERSONAL_ACCESS_TOKEN".to_string()],
+            always_expose: false,
+        },
+        McpPresetEntry {
+            name: "stripe".to_string(),
+            description: "Stripe customers, invoices, and billing lookups (scope keys to least privilege).".to_string(),
+            command: "npx".to_string(),
+            args: vec!["-y".to_string(), "@stripe/mcp".to_string()],
+            env_keys: vec!["STRIPE_SECRET_KEY".to_string()],
+            always_expose: false,
+        },
+        McpPresetEntry {
+            name: "slack".to_string(),
+            description: "Slack channels, escalations, and notifications over MCP.".to_string(),
+            command: "npx".to_string(),
+            args: vec!["-y".to_string(), "@modelcontextprotocol/server-slack".to_string()],
+            env_keys: vec!["SLACK_BOT_TOKEN".to_string(), "SLACK_TEAM_ID".to_string()],
+            always_expose: false,
+        },
+        McpPresetEntry {
+            name: "postgres".to_string(),
+            description: "Read-only Postgres inspection for analytics and support workflows.".to_string(),
+            command: "npx".to_string(),
+            args: vec!["-y".to_string(), "@modelcontextprotocol/server-postgres".to_string()],
+            env_keys: vec!["POSTGRES_CONNECTION_STRING".to_string()],
+            always_expose: false,
+        },
+        McpPresetEntry {
+            name: "linear".to_string(),
+            description: "Linear issue triage, sprint tracking, and delivery workflows.".to_string(),
+            command: "npx".to_string(),
+            args: vec!["-y".to_string(), "mcp-remote".to_string(), "https://mcp.linear.app/sse".to_string()],
+            env_keys: vec!["LINEAR_API_KEY".to_string()],
+            always_expose: false,
+        },
+        McpPresetEntry {
+            name: "email_smtp".to_string(),
+            description: "Outbound transactional email via AutoL @egress HTTP bridge environment wiring.".to_string(),
+            command: "edsc".to_string(),
+            args: vec!["connectors".to_string()],
+            env_keys: vec![
+                "EDSC_EMAIL_API_URL".to_string(),
+                "EDSC_EMAIL_API_KEY".to_string(),
+                "EDSC_EMAIL_DEFAULT_TO".to_string(),
+            ],
+            always_expose: false,
+        },
+    ]
+}
+
 fn preset_defaults(
     preset: &str,
 ) -> (
@@ -174,7 +509,24 @@ fn preset_defaults(
     Vec<IngressConnectorSpec>,
     Vec<EgressConnectorSpec>,
 ) {
-    match preset.trim().to_ascii_lowercase().as_str() {
+    if let Some(bp) = find_multi_role_blueprint(preset) {
+        return (
+            bp.entity,
+            vec![IngressConnectorSpec {
+                tool: bp.ingress_tool.to_string(),
+                event: bp.ingress_event.to_string(),
+                entity: bp.entity.to_string(),
+                state: "RECEIVED".to_string(),
+            }],
+            vec![EgressConnectorSpec {
+                entity: bp.entity.to_string(),
+                state: bp.verified_state.to_string(),
+                tool: bp.egress_tool.to_string(),
+                action: bp.egress_action.to_string(),
+            }],
+        );
+    }
+    match normalize_preset_id(preset).as_str() {
         "ecommerce" => (
             "Order",
             vec![IngressConnectorSpec {
@@ -335,39 +687,122 @@ pub fn scaffold_enterprise(spec: &EnterpriseScaffoldSpec) -> Result<ScaffoldBund
         .unwrap_or("claude-3-7-sonnet");
 
     let mut edl = String::new();
-    edl.push_str(&format!("@enterprise {} {{\n", spec.name));
-    edl.push_str(&format!(
-        "    $ledger Treasury<{}> {{ init: {}, floor: {}, burn_rate_daily: {}, role: operating }}\n\n",
-        spec.currency, spec.initial_capital, spec.floor, spec.burn_rate_daily
-    ));
+    if let Some(bp) = find_multi_role_blueprint(&spec.preset) {
+        let mut verifier_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
+        for e in &egress {
+            let perm = format!("{}:{}", e.tool, e.action);
+            if !verifier_allow.contains(&perm) {
+                verifier_allow.push(perm);
+            }
+        }
+        let verifier_allow_quoted = verifier_allow
+            .iter()
+            .map(|p| format!("\"{}\"", p))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut worker_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
+        for e in &egress {
+            let perm = format!("{}:{}", e.tool, e.action);
+            if e.tool != "treasury" && !worker_allow.contains(&perm) {
+                worker_allow.push(perm);
+            }
+        }
+        let worker_allow_quoted = worker_allow
+            .iter()
+            .map(|p| format!("\"{}\"", p))
+            .collect::<Vec<_>>()
+            .join(", ");
 
-    for entity in entity_states.keys() {
-        edl.push_str(&format!("    #entity {} {{ id: string }}\n", entity));
+        edl.push_str(&format!("@enterprise {} {{\n", spec.name));
         edl.push_str(&format!(
-            "    ~fsm #{}: [RECEIVED -> COMPLETED | ESCALATED | FAILED] end: [COMPLETED, FAILED]\n",
-            entity
+            "    $ledger Treasury<{}> {{ init: {}, floor: {}, burn_rate_daily: {}, role: operating }}\n",
+            spec.currency, spec.initial_capital, spec.floor, spec.burn_rate_daily
         ));
-    }
-    edl.push('\n');
+        edl.push_str(&format!(
+            "    $ledger CustomerCash<{}> {{ init: 500000, floor: 0 }}\n\n",
+            spec.currency
+        ));
 
-    edl.push_str(&format!(
-        "    *ai OperatorSwarm {{\n        driver: \"{}\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:withdraw\"]\n        ~dist {{ latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(5.0, 1.0) }}\n    }}\n\n",
-        driver, allow_quoted
-    ));
-    edl.push_str(&format!(
-        "    *human PrincipalSteward {{\n        driver: \"human-steward-chief\"\n        allow_tools: [{}]\n        ~dist {{ latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }}\n    }}\n\n",
-        allow_quoted
-    ));
+        for entity in entity_states.keys() {
+            edl.push_str(&format!("    #entity {} {{ id: string }}\n", entity));
+            edl.push_str(&format!(
+                "    ~fsm #{}: [RECEIVED -> {} -> {} -> COMPLETED | ESCALATED | FAILED] end: [COMPLETED, FAILED]\n",
+                entity, bp.drafted_state, bp.verified_state
+            ));
+        }
+        edl.push('\n');
 
-    for entity in entity_states.keys() {
         edl.push_str(&format!(
-            "    #{}<RECEIVED> -> *OperatorSwarm\n        spend: $Treasury => 15\n        ok: -> #{}<COMPLETED>\n        err: ?escalate -> #{}<ESCALATED>\n\n",
-            entity, entity, entity
+            "    *ai {} {{\n        driver: \"{}\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:*\"]\n        ~dist {{ latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(5.0, 1.0) }}\n    }}\n\n",
+            bp.worker_name, driver, worker_allow_quoted
         ));
         edl.push_str(&format!(
-            "    #{}<ESCALATED> -> *PrincipalSteward\n        spend: $Treasury => 25\n        ok: -> #{}<COMPLETED>\n        err: ?escalate -> #{}<FAILED>\n\n",
-            entity, entity, entity
+            "    *machine {} {{\n        driver: \"{}\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:*\"]\n        ~dist {{ latency: LogNormal(0.5, 0.1), pass: Beta(19.0, 1.0), cost: Gamma(1.0, 0.2) }}\n    }}\n\n",
+            bp.verifier_name, bp.verifier_driver, verifier_allow_quoted
         ));
+        edl.push_str(&format!(
+            "    *human PrincipalSteward {{\n        driver: \"human-steward-chief\"\n        allow_tools: [{}]\n        ~dist {{ latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }}\n    }}\n\n",
+            verifier_allow_quoted
+        ));
+
+        edl.push_str(&format!(
+            "    !constitution SolvencyLock {{\n        invariant: $Treasury >= {}\n        audit_sep: *{}.driver != *{}.driver\n    }}\n\n",
+            spec.floor, bp.worker_name, bp.verifier_name
+        ));
+
+        for entity in entity_states.keys() {
+            edl.push_str(&format!(
+                "    #{}<RECEIVED> -> *{}\n        spend: $Treasury => {}\n        ok: -> #{}<{}>\n        err: ?escalate -> #{}<ESCALATED>\n\n",
+                entity, bp.worker_name, bp.worker_spend, entity, bp.drafted_state, entity
+            ));
+            edl.push_str(&format!(
+                "    #{}<{}> -> *{}\n        spend: $Treasury => {}\n        guard: !SolvencyLock.invariant\n        ok: -> #{}<{}>\n        err: ?escalate -> #{}<ESCALATED>\n\n",
+                entity, bp.drafted_state, bp.verifier_name, bp.verifier_spend, entity, bp.verified_state, entity
+            ));
+            edl.push_str(&format!(
+                "    #{}<{}> -> #{}<COMPLETED>\n        settle: $CustomerCash => $Treasury({})\n\n",
+                entity, bp.verified_state, entity, bp.revenue_settle
+            ));
+            edl.push_str(&format!(
+                "    #{}<ESCALATED> -> *PrincipalSteward\n        spend: $Treasury => 25\n        ok: -> #{}<{}>\n        err: ?escalate -> #{}<FAILED>\n\n",
+                entity, entity, bp.verified_state, entity
+            ));
+        }
+    } else {
+        edl.push_str(&format!("@enterprise {} {{\n", spec.name));
+        edl.push_str(&format!(
+            "    $ledger Treasury<{}> {{ init: {}, floor: {}, burn_rate_daily: {}, role: operating }}\n\n",
+            spec.currency, spec.initial_capital, spec.floor, spec.burn_rate_daily
+        ));
+
+        for entity in entity_states.keys() {
+            edl.push_str(&format!("    #entity {} {{ id: string }}\n", entity));
+            edl.push_str(&format!(
+                "    ~fsm #{}: [RECEIVED -> COMPLETED | ESCALATED | FAILED] end: [COMPLETED, FAILED]\n",
+                entity
+            ));
+        }
+        edl.push('\n');
+
+        edl.push_str(&format!(
+            "    *ai OperatorSwarm {{\n        driver: \"{}\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:withdraw\"]\n        ~dist {{ latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(5.0, 1.0) }}\n    }}\n\n",
+            driver, allow_quoted
+        ));
+        edl.push_str(&format!(
+            "    *human PrincipalSteward {{\n        driver: \"human-steward-chief\"\n        allow_tools: [{}]\n        ~dist {{ latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }}\n    }}\n\n",
+            allow_quoted
+        ));
+
+        for entity in entity_states.keys() {
+            edl.push_str(&format!(
+                "    #{}<RECEIVED> -> *OperatorSwarm\n        spend: $Treasury => 15\n        ok: -> #{}<COMPLETED>\n        err: ?escalate -> #{}<ESCALATED>\n\n",
+                entity, entity, entity
+            ));
+            edl.push_str(&format!(
+                "    #{}<ESCALATED> -> *PrincipalSteward\n        spend: $Treasury => 25\n        ok: -> #{}<COMPLETED>\n        err: ?escalate -> #{}<FAILED>\n\n",
+                entity, entity, entity
+            ));
+        }
     }
 
     edl.push_str("    #entity TerminationWorkflow { id: string }\n");
@@ -660,14 +1095,209 @@ pub fn connect_external_tools(
     Ok((updated_edl, updated_upstreams, required_env))
 }
 
+/// Pure deterministic in-process sandbox replay: parses, verifies, runs Monte Carlo,
+/// injects mock tokens into an in-memory `LiveCloudKernel`, executes deterministic transitions
+/// with zero secrets, zero network calls, and zero disk writes, and returns a hashed receipt.
+pub fn run_sandbox_replay(
+    req: &SandboxReplayRequest,
+) -> Result<SandboxReplayReceipt, AgentScaffoldError> {
+    let source = match (&req.edl_source, &req.edl_path) {
+        (Some(src), _) if !src.trim().is_empty() => src.clone(),
+        (_, Some(path)) => std::fs::read_to_string(path)?,
+        _ => {
+            return Err(AgentScaffoldError::InvalidInput(
+                "Provide either edl_source or edl_path for sandbox replay".to_string(),
+            ));
+        }
+    };
+
+    let (ast, net) = validate_compiled_edl(&source)?;
+    let runs = req.runs.clamp(1, 500);
+    let horizon_sec = req.horizon_sec.clamp(1.0, 365.0);
+    let mock_events = req.mock_events.clamp(1, 20);
+
+    let sim = DesignerCompiler::simulate_source(&source, runs, horizon_sec)
+        .map_err(|e| AgentScaffoldError::Check(e.to_string()))?;
+    let topology_hash = sha256_hex(source.as_bytes());
+    let actors: Vec<String> = ast.all_actors().iter().map(|a| a.name.clone()).collect();
+    let audit_sep_count: usize = ast
+        .constitutions
+        .iter()
+        .filter(|c| !c.audit_sep_actor_a.is_empty() && !c.audit_sep_actor_b.is_empty())
+        .count();
+
+    let mut entry_queues: Vec<String> = Vec::new();
+    for route in &net.ingress {
+        for action in &route.actions {
+            if let edl_ast::RouteAction::Inject(target) = action {
+                if let Some(place) = net.places.iter().find(|p| {
+                    matches!(
+                        &p.kind,
+                        PlaceKind::EntityQueue { entity, state, .. }
+                            if entity == &target.entity && state == &target.state
+                    )
+                }) {
+                    if !entry_queues.contains(&place.name) {
+                        entry_queues.push(place.name.clone());
+                    }
+                }
+            }
+        }
+    }
+    if entry_queues.is_empty() {
+        for p in &net.places {
+            if let PlaceKind::EntityQueue { entity, state, .. } = &p.kind {
+                if !entity.eq_ignore_ascii_case("TerminationWorkflow")
+                    && matches!(state.as_str(), "RECEIVED" | "SPECIFIED" | "OPEN" | "INITIATED")
+                {
+                    entry_queues.push(p.name.clone());
+                    break;
+                }
+            }
+        }
+    }
+    if entry_queues.is_empty() {
+        if let Some(p) = net.places.iter().find(|p| {
+            matches!(&p.kind, PlaceKind::EntityQueue { entity, .. } if !entity.eq_ignore_ascii_case("TerminationWorkflow"))
+        }) {
+            entry_queues.push(p.name.clone());
+        }
+    }
+
+    let mut kernel = LiveCloudKernel::new_live(net, None);
+    let actor_drivers: BTreeMap<String, String> = ast
+        .all_actors()
+        .iter()
+        .map(|a| (a.name.clone(), a.driver.clone()))
+        .collect();
+    let mut injected = 0u64;
+    for q in &entry_queues {
+        if kernel.inject_tokens(q, mock_events).is_ok() {
+            injected += mock_events;
+        }
+    }
+
+    let mut transitions_executed = 0usize;
+    let max_steps = 64usize;
+    for step in 0..max_steps {
+        if let Ok(auto_fired) = kernel.run_autonomous_cycle(8) {
+            transitions_executed += auto_fired;
+        }
+        let mut pending = kernel.list_pending_tasks();
+        pending.sort_by_key(|a| a.transition_id);
+        let Some(next) = pending.into_iter().find_map(|t| {
+            t.actor_name.map(|actor| (t.transition_id, actor))
+        }) else {
+            break;
+        };
+        let (tid, actor) = next;
+        let Ok(claim) = kernel.claim_transition_task(&actor, tid) else {
+            break;
+        };
+        let driver_name = actor_drivers
+            .get(&actor)
+            .cloned()
+            .unwrap_or_else(|| "sandbox-driver".to_string());
+        let exec_digest = format!(
+            "sha256:{}",
+            sha256_hex(format!("{}:{}:{}:{}:{}", topology_hash, req.seed, step, tid, actor).as_bytes())
+        );
+        let merkle_root = format!(
+            "merkle:{}",
+            sha256_hex(format!("sandbox:{}:{}", req.seed, step).as_bytes())
+        );
+        let sub = TaskSubmission {
+            task_id: claim.task_id,
+            transition_id: claim.transition_id,
+            actor_name: claim.actor_name,
+            passed: true,
+            latency_sec: 1.0,
+            payload: json!({ "sandbox": true, "seed": req.seed, "step": step }),
+            signature_hex: None,
+            proof: Some(edl_drivers::ExecutionProof::Single(
+                edl_drivers::SingleActorProof::CliExecutionProof {
+                    actor_name: actor,
+                    driver_name,
+                    execution_digest: exec_digest,
+                    workspace_merkle_root: merkle_root,
+                    duration_ms: 1000,
+                    exit_code: 0,
+                },
+            )),
+        };
+        if kernel.submit_task(sub).is_err() {
+            break;
+        }
+        transitions_executed += 1;
+    }
+    if let Ok(auto_fired) = kernel.run_autonomous_cycle(8) {
+        transitions_executed += auto_fired;
+    }
+
+    let checkpoint = kernel.compute_merkle_checkpoint();
+    let mut ledger_balances = BTreeMap::new();
+    let mut all_floors_intact = true;
+    for p in &kernel.net.places {
+        if let PlaceKind::LinearLedger { balance, floor, .. } = p.kind {
+            ledger_balances.insert(p.name.clone(), balance);
+            if balance < floor {
+                all_floors_intact = false;
+            }
+        }
+    }
+
+    let digest_input = serde_json::to_vec(&json!({
+        "enterprise_name": ast.name,
+        "topology_hash": topology_hash,
+        "ruleset_version": edl_checker::RULESET_VERSION,
+        "seed": req.seed,
+        "mock_events_injected": injected,
+        "transitions_executed": transitions_executed,
+        "state_root_hash": checkpoint.state_root_hash,
+        "ledger_balances": ledger_balances,
+        "all_floors_intact": all_floors_intact,
+        "monte_carlo_runs": sim.runs,
+        "survival_rate_pct": (sim.survival_rate_pct * 100.0).round() / 100.0,
+    }))?;
+    let proof_receipt_sha256 = sha256_hex(&digest_input);
+
+    Ok(SandboxReplayReceipt {
+        enterprise_name: ast.name,
+        topology_hash,
+        ruleset_version: edl_checker::RULESET_VERSION,
+        check_passed: true,
+        places_count: sim.places_count,
+        transitions_count: sim.transitions_count,
+        actors,
+        audit_sep_count,
+        monte_carlo_runs: sim.runs,
+        monte_carlo_horizon_sec: sim.horizon_sec,
+        survival_rate_pct: sim.survival_rate_pct,
+        mean_ending_treasury: sim.mean_ending_treasury,
+        seed: req.seed,
+        mock_events_injected: injected,
+        transitions_executed,
+        entry_queues,
+        state_root_hash: checkpoint.state_root_hash,
+        ledger_balances,
+        all_floors_intact,
+        proof_receipt_sha256,
+    })
+}
+
 /// Unified Agent Control & Design MCP Server (`edsc agent-mcp`).
-/// Combines Pure Designer tools (`designer_*`) with compact Layer-4 scaffolding, open-ended
-/// connector wiring (`@ingress`, `@egress`, lazy `mcp_upstreams.json`), black-box `sim-world`,
-/// and preflight readiness checks.
+///
+/// In `pure_designer` mode (recommended default for untrusted chat sessions), exposes strictly
+/// pure design/verification tools (`designer_*`, grammar guide, blueprints, scaffold, connect,
+/// MCP presets, and deterministic in-process `agent_sandbox_replay`) — never spawns daemons,
+/// never writes signing keys, and never touches live connector vaults.
+///
+/// Catalog-dependent tools are dynamically hidden when `ConnectorCatalog::global()` is empty.
 #[derive(Debug, Clone)]
 pub struct AgentMcpServer {
     pub designer: DesignerMcpServer,
     pub edsc_binary: PathBuf,
+    pub pure_designer: bool,
 }
 
 impl AgentMcpServer {
@@ -675,7 +1305,21 @@ impl AgentMcpServer {
         Self {
             designer: DesignerMcpServer::new(workspace_name),
             edsc_binary,
+            pure_designer: false,
         }
+    }
+
+    pub fn pure_designer(workspace_name: impl Into<String>, edsc_binary: PathBuf) -> Self {
+        Self {
+            designer: DesignerMcpServer::new(workspace_name),
+            edsc_binary,
+            pure_designer: true,
+        }
+    }
+
+    pub fn with_pure_designer(mut self, pure_designer: bool) -> Self {
+        self.pure_designer = pure_designer;
+        self
     }
 
     pub fn with_designer(mut self, designer: DesignerMcpServer) -> Self {
@@ -764,8 +1408,11 @@ impl AgentMcpServer {
             .cloned()
             .unwrap_or_default();
 
-        let extra: Vec<Value> = serde_json::from_value(Self::agent_tool_definitions())
-            .unwrap_or_default();
+        let extra: Vec<Value> = serde_json::from_value(Self::agent_tool_definitions(
+            self.pure_designer,
+            !ConnectorCatalog::global().is_empty(),
+        ))
+        .unwrap_or_default();
         tools.extend(extra);
 
         Ok(JsonRpcResponse {
@@ -777,15 +1424,31 @@ impl AgentMcpServer {
     }
 
     fn dispatch_agent_tool(&self, id: Value, tool_name: &str, args: &Value) -> JsonRpcResponse {
+        if self.pure_designer
+            && matches!(
+                tool_name,
+                "agent_sim_world" | "agent_bootstrap_preflight" | "agent_provision_connector"
+            )
+        {
+            return Self::err(
+                id,
+                -32601,
+                format!(
+                    "Tool '{}' is disabled in pure-designer mode (no subprocesses, key generation, or vault mutations allowed in untrusted chat MCP)",
+                    tool_name
+                ),
+            );
+        }
         match tool_name {
             "agent_grammar_guide" => Self::ok_tool(
                 id,
                 json!({
                     "syntax": "@enterprise Name { $ledger Vault<USD> { init: 25000, floor: 5000, burn_rate_daily: 100, role: operating } #entity Job { id: string } ~fsm #Job: [RECEIVED -> COMPLETED | ESCALATED | FAILED] end: [COMPLETED, FAILED] *ai Bot { driver: \"claude-3-7-sonnet\" allow_tools: [\"shopify:fulfill\"] ~dist { latency: LogNormal(1.0,0.2), pass: Beta(9.5,0.5), cost: Gamma(5.0,1.0) } } #Job<RECEIVED> -> *Bot spend: $Vault => 10 ok: -> #Job<COMPLETED> err: ?escalate -> #Job<ESCALATED> }",
+                    "workspace_layout": "Use workspace_root to write isolated files under .autol/ (never overwrites root AGENTS.md, CLAUDE.md, or .mcp.json).",
                     "connectors": {
                         "ingress": "@ingress <any_lowercase_tool> \"<event>\" -> #<Entity><STATE> (HMAC from EDSC_WEBHOOK_SECRET_<TOOL>)",
                         "egress": "@egress #<Entity><STATE> -> <any_lowercase_tool> \"<action>\" { task_id: task_id } (endpoint from EDSC_CONNECTOR_<TOOL>_URL, auth from EDSC_CONNECTOR_<TOOL>_TOKEN)",
-                        "mcp_1000_tools": "Add servers to mcp_upstreams.json with always_expose: false; run `edsc mcp <file.edl> --upstreams mcp_upstreams.json` so only `mcp_tool_search` occupies context."
+                        "mcp_1000_tools": "Add servers from agent_mcp_presets to .autol/mcp_upstreams.json with always_expose: false; run `edsc mcp <file.edl> --upstreams .autol/mcp_upstreams.json` so only `mcp_tool_search` occupies context."
                     },
                     "circuit_laws": [
                         "Every non-terminal state must exit or be listed in end: [...]",
@@ -794,6 +1457,29 @@ impl AgentMcpServer {
                     ]
                 }),
             ),
+            "agent_list_blueprints" => Self::ok_tool(
+                id,
+                json!({
+                    "blueprints": list_blueprints()
+                }),
+            ),
+            "agent_mcp_presets" => Self::ok_tool(
+                id,
+                json!({
+                    "always_expose_default": false,
+                    "presets": list_mcp_presets()
+                }),
+            ),
+            "agent_sandbox_replay" => {
+                let req: SandboxReplayRequest = match serde_json::from_value(args.clone()) {
+                    Ok(r) => r,
+                    Err(e) => return Self::err(id, -32602, format!("Invalid sandbox replay args: {}", e)),
+                };
+                match run_sandbox_replay(&req) {
+                    Ok(receipt) => Self::ok_tool(id, serde_json::to_value(receipt).unwrap_or(Value::Null)),
+                    Err(e) => Self::err(id, -32000, e.to_string()),
+                }
+            }
             "agent_scaffold_enterprise" => {
                 let spec: EnterpriseScaffoldSpec = match serde_json::from_value(args.clone()) {
                     Ok(s) => s,
@@ -801,13 +1487,26 @@ impl AgentMcpServer {
                 };
                 match scaffold_enterprise(&spec) {
                     Ok(bundle) => {
-                        if let Some(dir) = args.get("output_dir").and_then(|v| v.as_str()) {
+                        let mut payload = serde_json::to_value(&bundle).unwrap_or(Value::Null);
+                        if let Some(root) = args.get("workspace_root").and_then(|v| v.as_str()) {
+                            match write_autol_workspace(Path::new(root), &bundle) {
+                                Ok(paths) => {
+                                    if let Some(obj) = payload.as_object_mut() {
+                                        obj.insert(
+                                            "workspace_paths".to_string(),
+                                            serde_json::to_value(paths).unwrap_or(Value::Null),
+                                        );
+                                    }
+                                }
+                                Err(e) => return Self::err(id, -32000, e.to_string()),
+                            }
+                        } else if let Some(dir) = args.get("output_dir").and_then(|v| v.as_str()) {
                             let out = Path::new(dir);
                             if let Err(e) = write_scaffold_dir(out, &bundle) {
                                 return Self::err(id, -32000, e.to_string());
                             }
                         }
-                        Self::ok_tool(id, serde_json::to_value(bundle).unwrap_or(Value::Null))
+                        Self::ok_tool(id, payload)
                     }
                     Err(e) => Self::err(id, -32000, e.to_string()),
                 }
@@ -948,6 +1647,13 @@ impl AgentMcpServer {
             }
             "agent_search_connectors" => {
                 let cat = ConnectorCatalog::global();
+                if cat.is_empty() {
+                    return Self::err(
+                        id,
+                        -32000,
+                        "No external connector catalog is mounted (EDSC_CONNECTORS_CATALOG unset). Use agent_mcp_presets for open MCP servers.".to_string(),
+                    );
+                }
                 if let Some(tool_id) = args.get("tool").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
                     match cat.get(tool_id) {
                         Some(conn) => Self::ok_tool(id, serde_json::to_value(conn.as_ref()).unwrap_or(Value::Null)),
@@ -1019,25 +1725,54 @@ impl AgentMcpServer {
         }
     }
 
-    fn agent_tool_definitions() -> Value {
-        json!([
-            {
+    fn agent_tool_definitions(pure_designer: bool, has_catalog: bool) -> Value {
+        let mut defs = vec![
+            json!({
                 "name": "agent_grammar_guide",
                 "description": "Returns a compact EDL + unlimited @ingress/@egress + lazy MCP cheat-sheet (~2KB) without reading large example files.",
                 "inputSchema": { "type": "object", "properties": {} }
-            },
-            {
+            }),
+            json!({
+                "name": "agent_list_blueprints",
+                "description": "Lists built-in multi-role autonomous company blueprints (support_pod, lead_agency, micro_saas, content_desk) and starter presets.",
+                "inputSchema": { "type": "object", "properties": {} }
+            }),
+            json!({
+                "name": "agent_mcp_presets",
+                "description": "Returns standard open MCP server templates (filesystem, github, stripe, slack, postgres, linear, email_smtp) with always_expose: false.",
+                "inputSchema": { "type": "object", "properties": {} }
+            }),
+            json!({
+                "name": "agent_sandbox_replay",
+                "description": "Runs zero-secret, zero-network deterministic sandbox replay (parse, check, Monte Carlo, in-memory LiveCloudKernel transitions) and returns a SHA-256 receipt.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "edl_source": { "type": "string" },
+                        "edl_path": { "type": "string" },
+                        "runs": { "type": "integer" },
+                        "horizon_sec": { "type": "number" },
+                        "seed": { "type": "integer" },
+                        "mock_events": { "type": "integer" }
+                    }
+                }
+            }),
+            json!({
                 "name": "agent_scaffold_enterprise",
-                "description": "Scaffolds a compiled, circuit-safe .edl, lazy mcp_upstreams.json (always_expose: false), and required env checklist.",
+                "description": "Scaffolds a compiled, circuit-safe .edl, lazy mcp_upstreams.json (always_expose: false), and required env checklist. Prefer workspace_root to isolate inside .autol/.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "name": { "type": "string" },
-                        "preset": { "type": "string", "enum": ["saas", "ecommerce", "agency", "custom"] },
+                        "preset": {
+                            "type": "string",
+                            "enum": ["support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", "custom"]
+                        },
                         "currency": { "type": "string" },
                         "initial_capital": { "type": "integer" },
                         "floor": { "type": "integer" },
                         "burn_rate_daily": { "type": "integer" },
+                        "workspace_root": { "type": "string" },
                         "output_dir": { "type": "string" },
                         "ingress": { "type": "array" },
                         "egress": { "type": "array" },
@@ -1045,8 +1780,8 @@ impl AgentMcpServer {
                     },
                     "required": ["name"]
                 }
-            },
-            {
+            }),
+            json!({
                 "name": "agent_connect_tools",
                 "description": "Attaches arbitrary @ingress webhooks, arbitrary @egress connectors (+ allow_tools permissions), and lazy MCP upstreams (mcp_tool_search).",
                 "inputSchema": {
@@ -1060,8 +1795,11 @@ impl AgentMcpServer {
                     },
                     "required": ["edl_source"]
                 }
-            },
-            {
+            }),
+        ];
+
+        if !pure_designer {
+            defs.push(json!({
                 "name": "agent_sim_world",
                 "description": "Runs end-to-end black-box simulation against a real --production daemon with fault-injected SaaS mocks and SIGKILL WAL recovery.",
                 "inputSchema": {
@@ -1075,8 +1813,8 @@ impl AgentMcpServer {
                     },
                     "required": ["edl_path"]
                 }
-            },
-            {
+            }));
+            defs.push(json!({
                 "name": "agent_bootstrap_preflight",
                 "description": "Generates Ed25519/OIDC/webhook secrets (edsc bootstrap) and lists any missing connector URLs/tokens.",
                 "inputSchema": {
@@ -1089,8 +1827,11 @@ impl AgentMcpServer {
                     },
                     "required": ["edl_path"]
                 }
-            },
-            {
+            }));
+        }
+
+        if has_catalog {
+            defs.push(json!({
                 "name": "agent_search_connectors",
                 "description": "Searches the mounted external connector catalog (EDSC_CONNECTORS_CATALOG) in O(1) context (or inspects a single tool ID).",
                 "inputSchema": {
@@ -1101,8 +1842,8 @@ impl AgentMcpServer {
                         "limit": { "type": "integer" }
                     }
                 }
-            },
-            {
+            }));
+            defs.push(json!({
                 "name": "agent_export_connector_edl",
                 "description": "Converts any connector from ConnectorCatalog into a verified, circuit-safe standalone .edl workflow.",
                 "inputSchema": {
@@ -1112,8 +1853,8 @@ impl AgentMcpServer {
                     },
                     "required": ["tool"]
                 }
-            },
-            {
+            }));
+            defs.push(json!({
                 "name": "agent_onboarding_plan",
                 "description": "Inspects the optimal 0/1/2-click onboarding path for any connector in ConnectorCatalog (local runtime, RFC 7591 DCR, OAuth Broker PKCE, AWS STS SigV4, or Supervised Browser Co-Pilot).",
                 "inputSchema": {
@@ -1124,23 +1865,27 @@ impl AgentMcpServer {
                     },
                     "required": ["tool_id"]
                 }
-            },
-            {
-                "name": "agent_provision_connector",
-                "description": "Zero-human & 1-click connector onboarding into KMS-encrypted ConnectorVault. Supports connect_auto, dcr_rfc7591, webhook_auto, root_anchor, self_hosted, register_oauth_broker, oauth_pkce_start, oauth_pkce_complete, aws_sts_assume_role, browser_copilot_start, browser_copilot_complete, and credentials.",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "mode": { "type": "string", "enum": ["connect_auto", "dcr_rfc7591", "webhook_auto", "root_anchor", "self_hosted", "register_oauth_broker", "oauth_pkce_start", "oauth_pkce_complete", "aws_sts_assume_role", "browser_copilot_start", "browser_copilot_complete", "credentials"] },
-                        "tool_id": { "type": "string" },
-                        "base_url": { "type": "string" },
-                        "vault_dir": { "type": "string" },
-                        "allow_trusted_internal": { "type": "boolean" }
-                    },
-                    "required": ["mode"]
-                }
+            }));
+            if !pure_designer {
+                defs.push(json!({
+                    "name": "agent_provision_connector",
+                    "description": "Zero-human & 1-click connector onboarding into KMS-encrypted ConnectorVault. Supports connect_auto, dcr_rfc7591, webhook_auto, root_anchor, self_hosted, register_oauth_broker, oauth_pkce_start, oauth_pkce_complete, aws_sts_assume_role, browser_copilot_start, browser_copilot_complete, and credentials.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "mode": { "type": "string", "enum": ["connect_auto", "dcr_rfc7591", "webhook_auto", "root_anchor", "self_hosted", "register_oauth_broker", "oauth_pkce_start", "oauth_pkce_complete", "aws_sts_assume_role", "browser_copilot_start", "browser_copilot_complete", "credentials"] },
+                            "tool_id": { "type": "string" },
+                            "base_url": { "type": "string" },
+                            "vault_dir": { "type": "string" },
+                            "allow_trusted_internal": { "type": "boolean" }
+                        },
+                        "required": ["mode"]
+                    }
+                }));
             }
-        ])
+        }
+
+        Value::Array(defs)
     }
 
     fn resolve_vault(args: &Value, register_global: bool) -> Result<std::sync::Arc<ConnectorVault>, String> {
@@ -1192,6 +1937,51 @@ impl AgentMcpServer {
             }),
         }
     }
+}
+
+/// Writes a generated `.edl`, `mcp_upstreams.json`, and `.env.connectors.example` strictly
+/// inside `<project_root>/.autol/`, creating `state/`, `proof/`, and a safe `.autol/.gitignore`.
+/// Never touches or overwrites root `AGENTS.md`, `CLAUDE.md`, or `.mcp.json`.
+pub fn write_autol_workspace(
+    project_root: &Path,
+    bundle: &ScaffoldBundle,
+) -> Result<AutolWorkspacePaths, AgentScaffoldError> {
+    let autol_dir = project_root.join(".autol");
+    let state_dir = autol_dir.join("state");
+    let proof_dir = autol_dir.join("proof");
+    std::fs::create_dir_all(&state_dir)?;
+    std::fs::create_dir_all(&proof_dir)?;
+
+    let edl_path = autol_dir.join("enterprise.edl");
+    let mcp_upstreams_path = autol_dir.join("mcp_upstreams.json");
+    let env_example_path = autol_dir.join(".env.connectors.example");
+    let gitignore_path = autol_dir.join(".gitignore");
+
+    std::fs::write(&edl_path, &bundle.edl_source)?;
+    std::fs::write(&mcp_upstreams_path, &bundle.mcp_upstreams_json)?;
+
+    let mut env_body = String::from("# Connector & Upstream Credentials (fill values; never commit real secrets)\n");
+    for k in &bundle.required_env_vars {
+        env_body.push_str(&format!("{}=\n", k));
+    }
+    std::fs::write(&env_example_path, env_body)?;
+
+    if !gitignore_path.exists() {
+        std::fs::write(
+            &gitignore_path,
+            "state/\n*.key\n*.jwt\nlive.env\n.env\n.env.*\n!.env.connectors.example\n",
+        )?;
+    }
+
+    Ok(AutolWorkspacePaths {
+        autol_dir,
+        edl_path,
+        mcp_upstreams_path,
+        env_example_path,
+        state_dir,
+        proof_dir,
+        gitignore_path,
+    })
 }
 
 /// Writes a generated `.edl`, `mcp_upstreams.json`, and `.env.connectors.example` to `output_dir`.

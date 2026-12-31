@@ -4,6 +4,7 @@ pub mod bootstrap;
 pub mod feature_spec;
 pub mod host_audit;
 pub mod http_client;
+pub mod instance_lock;
 pub mod k8s_client;
 pub mod lsp;
 pub mod mcp_runner;
@@ -19,10 +20,17 @@ pub mod world_sim;
 pub mod worm_mirror;
 
 pub use agent_scaffold::{
-    connect_external_tools, connector_to_edl, export_all_connectors_edl, scaffold_enterprise,
-    verify_all_connectors_compile_in_memory, write_scaffold_dir, AgentMcpServer, AgentScaffoldError, ConnectorEdlExportSummary,
-    EgressConnectorSpec, EnterpriseScaffoldSpec, IngressConnectorSpec, ScaffoldBundle,
+    connect_external_tools, connector_to_edl, export_all_connectors_edl, list_blueprints,
+    list_mcp_presets, run_sandbox_replay, scaffold_enterprise,
+    verify_all_connectors_compile_in_memory, write_autol_workspace, write_scaffold_dir,
+    AgentMcpServer, AgentScaffoldError, AutolWorkspacePaths, BlueprintSummary,
+    ConnectorEdlExportSummary, EgressConnectorSpec, EnterpriseScaffoldSpec, IngressConnectorSpec,
+    McpPresetEntry, SandboxReplayReceipt, SandboxReplayRequest, ScaffoldBundle,
     UpstreamServerSpec,
+};
+pub use instance_lock::{
+    acquire_data_dir_lock, DataDirLock, InstanceLockError, InstanceLockInfo,
+    INSTANCE_LOCK_FILENAME,
 };
 pub use edl_raft as raft;
 pub use edl_storage as storage;

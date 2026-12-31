@@ -625,7 +625,15 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                             .filter(|s| !s.is_empty())
                             .map(PathBuf::from)
                     });
+                    let mut _instance_lock: Option<edsc_cli::DataDirLock> = None;
                     let kernel = if let Some(ref dir) = effective_data_dir {
+                        _instance_lock = match edsc_cli::acquire_data_dir_lock(dir, "mcp", None) {
+                            Ok(lock) => Some(lock),
+                            Err(e) => {
+                                eprintln!("[INSTANCE LOCK ERROR] {}", e);
+                                exit(1);
+                            }
+                        };
                         if let Err(e) = edsc_cli::open_and_register_connector_vault(dir, false) {
                             eprintln!("[VAULT ERROR] Failed opening ConnectorVault: {}", e);
                             exit(1);
@@ -1203,6 +1211,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
         Commands::Init {
             name,
             preset,
+            layout,
             currency,
             capital,
             floor,
@@ -1211,8 +1220,8 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             egress,
         } => {
             use edsc_cli::{
-                scaffold_enterprise, write_scaffold_dir, EgressConnectorSpec,
-                EnterpriseScaffoldSpec, IngressConnectorSpec,
+                scaffold_enterprise, write_autol_workspace, write_scaffold_dir,
+                EgressConnectorSpec, EnterpriseScaffoldSpec, IngressConnectorSpec,
             };
             let mut spec = EnterpriseScaffoldSpec::new(&name);
             spec.preset = preset;
@@ -1220,11 +1229,21 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             spec.initial_capital = capital;
             spec.floor = floor;
 
-            let default_entity = match spec.preset.as_str() {
+            let default_entity = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "support_pod" => "Ticket",
+                "lead_agency" => "ClientBrief",
+                "micro_saas" => "OpsEvent",
+                "content_desk" => "ContentPiece",
                 "ecommerce" => "Order",
                 "agency" => "ClientProject",
                 "custom" => "WorkItem",
                 _ => "CustomerRequest",
+            };
+            let default_egress_state = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "support_pod" | "micro_saas" => "VERIFIED",
+                "lead_agency" => "QA_PASSED",
+                "content_desk" => "FACT_CHECKED",
+                _ => "COMPLETED",
             };
             for item in ingress {
                 let (pair, target) = match item.split_once("->") {
@@ -1255,7 +1274,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             for item in egress {
                 let parts: Vec<&str> = item.split(':').map(str::trim).collect();
                 let (entity, state, tool, action) = match parts.as_slice() {
-                    [tool, action] => (default_entity.to_string(), "COMPLETED".to_string(), (*tool).to_string(), (*action).to_string()),
+                    [tool, action] => (default_entity.to_string(), default_egress_state.to_string(), (*tool).to_string(), (*action).to_string()),
                     [st, tool, action] => {
                         let clean = st.trim_start_matches('#');
                         if let Some((ent, rest)) = clean.split_once('<') {
@@ -1278,10 +1297,45 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                 });
             }
 
-            match scaffold_enterprise(&spec).and_then(|b| write_scaffold_dir(&output_dir, &b).map(|paths| (b, paths))) {
-                Ok((bundle, (edl_path, mcp_path, env_path))) => {
-                    let payload = serde_json::json!({
+            let use_autol_layout = match layout.trim().to_ascii_lowercase().as_str() {
+                "autol" | ".autol" => true,
+                "flat" => false,
+                other => {
+                    eprintln!("[INIT ERROR] Unknown --layout '{}'. Valid values: flat, autol", other);
+                    exit(1);
+                }
+            };
+            let bundle = match scaffold_enterprise(&spec) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("[INIT ERROR] {}", e);
+                    exit(1);
+                }
+            };
+            let payload_res = if use_autol_layout {
+                write_autol_workspace(&output_dir, &bundle).map(|paths| {
+                    serde_json::json!({
                         "enterprise_name": bundle.enterprise_name,
+                        "layout": "autol",
+                        "autol_dir": paths.autol_dir,
+                        "edl_path": paths.edl_path,
+                        "mcp_upstreams_path": paths.mcp_upstreams_path,
+                        "env_example_path": paths.env_example_path,
+                        "state_dir": paths.state_dir,
+                        "proof_dir": paths.proof_dir,
+                        "gitignore_path": paths.gitignore_path,
+                        "places": bundle.places_count,
+                        "transitions": bundle.transitions_count,
+                        "ingress_routes": bundle.ingress_count,
+                        "egress_actions": bundle.egress_count,
+                        "required_env_vars": bundle.required_env_vars,
+                    })
+                })
+            } else {
+                write_scaffold_dir(&output_dir, &bundle).map(|(edl_path, mcp_path, env_path)| {
+                    serde_json::json!({
+                        "enterprise_name": bundle.enterprise_name,
+                        "layout": "flat",
                         "edl_path": edl_path,
                         "mcp_upstreams_path": mcp_path,
                         "env_example_path": env_path,
@@ -1290,7 +1344,11 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                         "ingress_routes": bundle.ingress_count,
                         "egress_actions": bundle.egress_count,
                         "required_env_vars": bundle.required_env_vars,
-                    });
+                    })
+                })
+            };
+            match payload_res {
+                Ok(payload) => {
                     println!(
                         "{}",
                         serde_json::to_string_pretty(&payload)
@@ -1307,6 +1365,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             file,
             sign_key,
             key_id,
+            pure_designer,
         } => {
             let designer = match edsc_cli::build_designer_mcp_server(
                 "autol-agent",
@@ -1321,7 +1380,9 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                 }
             };
             let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("edsc"));
-            let server = edsc_cli::AgentMcpServer::new("autol-agent", exe).with_designer(designer);
+            let server = edsc_cli::AgentMcpServer::new("autol-agent", exe)
+                .with_designer(designer)
+                .with_pure_designer(pure_designer);
             let stdin = std::io::stdin();
             let stdout = std::io::stdout();
             if let Err(e) = edsc_cli::run_agent_mcp_stdio(&server, stdin.lock(), stdout.lock()) {

@@ -2,7 +2,7 @@
   "mcpServers": {
     "autol-agent": {
       "command": "edsc",
-      "args": ["agent-mcp"]
+      "args": ["agent-mcp", "--pure-designer"]
     }
   }
 }

@@ -12,9 +12,10 @@ use edl_runtime::LiveCloudKernel;
 use edl_telemetry::TelemetryEngine;
 use edsc_cli::server::{handle_request_with_state, ServerRuntimeState};
 use edsc_cli::{
-    connect_external_tools, connector_to_edl, scaffold_enterprise,
-    verify_all_connectors_compile_in_memory, write_scaffold_dir, AgentMcpServer,
-    EgressConnectorSpec, EnterpriseScaffoldSpec, IngressConnectorSpec, UpstreamServerSpec,
+    connect_external_tools, connector_to_edl, list_blueprints, list_mcp_presets,
+    run_sandbox_replay, scaffold_enterprise, verify_all_connectors_compile_in_memory,
+    write_autol_workspace, write_scaffold_dir, AgentMcpServer, EgressConnectorSpec,
+    EnterpriseScaffoldSpec, IngressConnectorSpec, SandboxReplayRequest, UpstreamServerSpec,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -137,15 +138,30 @@ fn agent_mcp_server_exposes_grammar_scaffold_connect_and_designer_tools() {
         "designer_check_edl",
         "designer_simulate_edl",
         "agent_grammar_guide",
+        "agent_list_blueprints",
+        "agent_mcp_presets",
+        "agent_sandbox_replay",
         "agent_scaffold_enterprise",
         "agent_connect_tools",
         "agent_sim_world",
         "agent_bootstrap_preflight",
-        "agent_search_connectors",
-        "agent_export_connector_edl",
-        "agent_provision_connector",
     ] {
         assert!(names.contains(&expected.to_string()), "missing tool {}", expected);
+    }
+    let has_catalog = !edl_gateway::ConnectorCatalog::global().is_empty();
+    for cat_tool in [
+        "agent_search_connectors",
+        "agent_export_connector_edl",
+        "agent_onboarding_plan",
+        "agent_provision_connector",
+    ] {
+        assert_eq!(
+            names.contains(&cat_tool.to_string()),
+            has_catalog,
+            "catalog tool {} visibility mismatch (has_catalog={})",
+            cat_tool,
+            has_catalog
+        );
     }
 
     let out_dir = std::env::temp_dir().join(format!("autol-agent-mcp-test-{}", std::process::id()));
@@ -175,10 +191,8 @@ fn agent_mcp_server_exposes_grammar_scaffold_connect_and_designer_tools() {
             "arguments": { "query": "slack", "limit": 5 }
         }
     }));
-    let ssc = &search_resp["result"]["structuredContent"];
-    assert!(ssc["total_connectors"].as_u64().is_some());
-    assert!(ssc["hits"].as_array().is_some());
     if !edl_gateway::ConnectorCatalog::global().is_empty() {
+        let ssc = &search_resp["result"]["structuredContent"];
         assert!(ssc["total_connectors"].as_u64().unwrap_or(0) >= 5900);
         assert!(!ssc["hits"].as_array().unwrap().is_empty());
 
@@ -196,6 +210,14 @@ fn agent_mcp_server_exposes_grammar_scaffold_connect_and_designer_tools() {
         let attio_edl = esc["edl_source"].as_str().unwrap();
         check_ast(&parse_edl(attio_edl).unwrap()).expect("attio EDL passes checker");
     } else {
+        assert!(
+            search_resp["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("EDSC_CONNECTORS_CATALOG"),
+            "empty catalog returns actionable guidance: {}",
+            search_resp
+        );
         eprintln!("[SKIP] agent_search_connectors/agent_export_connector_edl catalog checks skipped: external catalog not mounted");
     }
     assert!(out_dir.join("agentbuiltcorp.edl").exists());
@@ -208,6 +230,155 @@ fn agent_mcp_server_exposes_grammar_scaffold_connect_and_designer_tools() {
     assert!(mcp_p.exists());
 
     let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn multi_role_blueprints_compile_and_replay_deterministically() {
+    let blueprints = list_blueprints();
+    for id in ["support_pod", "lead_agency", "micro_saas", "content_desk"] {
+        let bp = blueprints
+            .iter()
+            .find(|b| b.id == id)
+            .unwrap_or_else(|| panic!("missing blueprint {}", id));
+        assert!(bp.multi_role && bp.audit_sep && bp.revenue_loop);
+
+        let mut spec = EnterpriseScaffoldSpec::new("BlueprintCheckCorp");
+        spec.preset = id.replace('_', "-");
+        let bundle = scaffold_enterprise(&spec)
+            .unwrap_or_else(|e| panic!("blueprint {} failed: {}", id, e));
+        let ast = parse_edl(&bundle.edl_source).expect("parses");
+        check_ast(&ast).unwrap_or_else(|e| panic!("blueprint {} check failed: {:?}", id, e));
+        assert!(bundle.edl_source.contains("audit_sep:"));
+        assert!(bundle.edl_source.contains("settle:"));
+
+        let req = SandboxReplayRequest {
+            edl_source: Some(bundle.edl_source),
+            edl_path: None,
+            runs: 20,
+            horizon_sec: 15.0,
+            seed: 99,
+            mock_events: 2,
+        };
+        let r1 = run_sandbox_replay(&req).expect("sandbox replay 1 succeeds");
+        let r2 = run_sandbox_replay(&req).expect("sandbox replay 2 succeeds");
+        assert!(r1.check_passed);
+        assert!(r1.all_floors_intact);
+        assert_eq!(r1.audit_sep_count, 1);
+        assert!(r1.transitions_executed >= 2);
+        assert_eq!(r1.state_root_hash, r2.state_root_hash);
+        assert_eq!(r1.proof_receipt_sha256, r2.proof_receipt_sha256);
+    }
+
+    let presets = list_mcp_presets();
+    assert!(presets.len() >= 6);
+    assert!(presets.iter().all(|p| !p.always_expose));
+}
+
+#[test]
+fn autol_workspace_layout_isolates_files_and_preserves_root_dotfiles() {
+    let root = std::env::temp_dir().join(format!("autol-ws-layout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let agents_md = root.join("AGENTS.md");
+    let mcp_json = root.join(".mcp.json");
+    std::fs::write(&agents_md, "USER_AGENTS_CONTENT").unwrap();
+    std::fs::write(&mcp_json, "{\"user\":true}").unwrap();
+
+    let mut spec = EnterpriseScaffoldSpec::new("IsolatedCorp");
+    spec.preset = "micro_saas".to_string();
+    let bundle = scaffold_enterprise(&spec).unwrap();
+    let paths = write_autol_workspace(&root, &bundle).unwrap();
+
+    assert!(paths.edl_path.exists());
+    assert!(paths.mcp_upstreams_path.exists());
+    assert!(paths.env_example_path.exists());
+    assert!(paths.state_dir.is_dir());
+    assert!(paths.proof_dir.is_dir());
+    assert!(paths.gitignore_path.exists());
+    assert!(paths.edl_path.starts_with(root.join(".autol")));
+    assert_eq!(std::fs::read_to_string(&agents_md).unwrap(), "USER_AGENTS_CONTENT");
+    assert_eq!(std::fs::read_to_string(&mcp_json).unwrap(), "{\"user\":true}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn pure_designer_mcp_blocks_privileged_tools_and_runs_sandbox_replay() {
+    let srv = AgentMcpServer::pure_designer("designer-ws", PathBuf::from("edsc"));
+    let call = |payload: Value| -> Value {
+        let bytes = serde_json::to_vec(&payload).unwrap();
+        let resp = srv.handle_request(&bytes).expect("valid MCP call");
+        serde_json::to_value(resp).unwrap()
+    };
+
+    let list_resp = call(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }));
+    let names: Vec<String> = list_resp["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str().map(str::to_string))
+        .collect();
+    for expected in [
+        "agent_list_blueprints",
+        "agent_mcp_presets",
+        "agent_sandbox_replay",
+        "agent_scaffold_enterprise",
+        "agent_connect_tools",
+    ] {
+        assert!(names.contains(&expected.to_string()), "missing {}", expected);
+    }
+    for forbidden in [
+        "agent_sim_world",
+        "agent_bootstrap_preflight",
+        "agent_provision_connector",
+    ] {
+        assert!(!names.contains(&forbidden.to_string()), "forbidden tool exposed: {}", forbidden);
+        let refused = call(json!({
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": { "name": forbidden, "arguments": {} }
+        }));
+        assert!(refused["error"].is_object(), "{} must be refused", forbidden);
+    }
+
+    let root = std::env::temp_dir().join(format!("autol-pure-mcp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let scaf = call(json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+            "name": "agent_scaffold_enterprise",
+            "arguments": {
+                "name": "SandboxDemoCorp",
+                "preset": "support_pod",
+                "workspace_root": root.display().to_string()
+            }
+        }
+    }));
+    let edl_source = scaf["result"]["structuredContent"]["edl_source"]
+        .as_str()
+        .expect("edl_source returned")
+        .to_string();
+    assert!(root.join(".autol").join("enterprise.edl").exists());
+
+    let replay = call(json!({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+            "name": "agent_sandbox_replay",
+            "arguments": { "edl_source": edl_source, "runs": 10, "horizon_sec": 10.0, "seed": 7, "mock_events": 1 }
+        }
+    }));
+    let rc = &replay["result"]["structuredContent"];
+    assert_eq!(rc["enterprise_name"], "SandboxDemoCorp");
+    assert_eq!(rc["check_passed"], true);
+    assert_eq!(rc["all_floors_intact"], true);
+    assert!(rc["proof_receipt_sha256"].as_str().unwrap_or("").len() == 64);
+
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

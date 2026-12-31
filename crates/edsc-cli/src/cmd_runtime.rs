@@ -321,6 +321,17 @@ pub(crate) fn handle_runtime_cmd(cmd: Commands) -> Option<Commands> {
 
             match load_and_verify(&file) {
                 Ok((ast, net)) => {
+                    let _instance_lock = match edsc_cli::acquire_data_dir_lock(
+                        &root_data_dir,
+                        "daemon",
+                        Some(port),
+                    ) {
+                        Ok(lock) => lock,
+                        Err(e) => {
+                            eprintln!("[INSTANCE LOCK ERROR] {}", e);
+                            exit(1);
+                        }
+                    };
                     let wasm_guard = WasmConstitutionEngine::compile_universal_guard().ok();
                     let mut raw_kernel = match edsc_cli::recover_or_init_kernel(
                         net,
