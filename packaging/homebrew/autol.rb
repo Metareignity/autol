@@ -1,20 +1,20 @@
 class Autol < Formula
   desc "Deterministic runtime and compiler for autonomous AI/human enterprises"
   homepage "https://github.com/Metareignity/autol"
-  version "0.1.0"
+  version "0.2.0"
   license all_of: ["Apache-2.0", "FSL-1.1-Apache-2.0"]
 
   on_macos do
     on_arm do
-      url "https://github.com/Metareignity/autol/releases/download/v0.1.0/edsc-v0.1.0-aarch64-apple-darwin.tar.gz"
-      sha256 "0d74caad3a9e2d69650b66096f058d0b56038fed9c3e6aa4ac35d65c1174d10f"
+      url "https://github.com/Metareignity/autol/releases/download/v0.2.0/edsc-v0.2.0-aarch64-apple-darwin.tar.gz"
+      sha256 "ee070c0b4d2bb4a091025c7beca65a1a0f4a69c1264bbc9c7b09a10c4fbc808b"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/Metareignity/autol/releases/download/v0.1.0/edsc-v0.1.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "6bd1f8fe17f88b0f860108794539e2ed5cf588d17a94cf0a1acc8a51f9666979"
+      url "https://github.com/Metareignity/autol/releases/download/v0.2.0/edsc-v0.2.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "2c3dad89b54a8f85168d0b856e855309b43ab9fb26eea6627aab66eca54b13f9"
     end
   end
 

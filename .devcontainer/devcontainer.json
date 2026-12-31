@@ -1,7 +1,7 @@
 {
   "name": "AutoL (edsc) Sandbox",
   "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
-  "postCreateCommand": "set -euo pipefail; ARCH=$(uname -m); if [ \"$ARCH\" = \"x86_64\" ]; then VER=v0.1.0; URL=https://github.com/Metareignity/autol/releases/download/${VER}/edsc-${VER}-x86_64-unknown-linux-gnu.tar.gz; curl -fsSLO \"$URL\" && curl -fsSLO \"${URL}.sha256\" && sha256sum -c \"edsc-${VER}-x86_64-unknown-linux-gnu.tar.gz.sha256\" && tar -xzf \"edsc-${VER}-x86_64-unknown-linux-gnu.tar.gz\" && sudo mv \"edsc-${VER}-x86_64-unknown-linux-gnu/edsc\" /usr/local/bin/edsc && rm -rf \"edsc-${VER}-x86_64-unknown-linux-gnu\"*; else cargo build --release --locked -p edsc-cli && sudo cp target/release/edsc /usr/local/bin/edsc; fi; edsc --help | head -n 5",
+  "postCreateCommand": "set -euo pipefail; ARCH=$(uname -m); if [ \"$ARCH\" = \"x86_64\" ]; then VER=v0.2.0; URL=https://github.com/Metareignity/autol/releases/download/${VER}/edsc-${VER}-x86_64-unknown-linux-gnu.tar.gz; curl -fsSLO \"$URL\" && curl -fsSLO \"${URL}.sha256\" && sha256sum -c \"edsc-${VER}-x86_64-unknown-linux-gnu.tar.gz.sha256\" && tar -xzf \"edsc-${VER}-x86_64-unknown-linux-gnu.tar.gz\" && sudo mv \"edsc-${VER}-x86_64-unknown-linux-gnu/edsc\" /usr/local/bin/edsc && rm -rf \"edsc-${VER}-x86_64-unknown-linux-gnu\"*; else cargo build --release --locked -p edsc-cli && sudo cp target/release/edsc /usr/local/bin/edsc; fi; edsc --help | head -n 5",
   "customizations": {
     "vscode": {
       "extensions": [
