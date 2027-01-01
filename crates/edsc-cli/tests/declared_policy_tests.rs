@@ -10,19 +10,45 @@ use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;
 use edl_runtime::{LiveCloudKernel, TaskSubmission};
 
+fn collect_rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let mut entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            collect_rs_files(&path, out);
+        } else if path.extension().is_some_and(|x| x == "rs") {
+            out.push(path);
+        }
+    }
+}
+
 #[test]
 fn the_kernel_names_no_design_state() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/edl-runtime/src");
+    let mut files = Vec::new();
+    let kernel_dir = root.join("kernel");
+    if kernel_dir.is_dir() {
+        collect_rs_files(&kernel_dir, &mut files);
+    } else {
+        files.push(root.join("kernel.rs"));
+    }
+    files.push(root.join("selection.rs"));
+    files.push(root.join("dispatcher.rs"));
     let mut offenders = Vec::new();
-    for f in ["kernel.rs", "selection.rs", "dispatcher.rs"] {
-        let text = std::fs::read_to_string(root.join(f)).unwrap();
+    for f in files {
+        let label = f.strip_prefix(&root).unwrap_or(&f).display().to_string();
+        let text = std::fs::read_to_string(&f).unwrap();
         for (n, line) in text.lines().enumerate() {
             let code = line.split("//").next().unwrap_or("");
             // A string literal shaped like a design state: "#Entity<STATE>".
             if let Some(i) = code.find("\"#") {
                 let rest = &code[i + 2..];
                 if rest.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && rest.contains('<') && rest.contains(">\"") {
-                    offenders.push(format!("{f}:{}: {}", n + 1, line.trim()));
+                    offenders.push(format!("{label}:{}: {}", n + 1, line.trim()));
                 }
             }
         }

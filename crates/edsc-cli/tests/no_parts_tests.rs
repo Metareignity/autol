@@ -9,6 +9,22 @@ use edl_runtime::{LiveCloudKernel, PendingTask, TaskClaim};
 use edsc_cli::supervisor::egress::declared_egress;
 use std::path::{Path, PathBuf};
 
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            collect_rs_files(&path, out);
+        } else if path.extension().is_some_and(|x| x == "rs") {
+            out.push(path);
+        }
+    }
+}
+
 /// Runtime source: everything that executes a design (not the compiler, the designer's proposal
 /// generators or the heuristic judges).
 fn runtime_sources() -> Vec<PathBuf> {
@@ -21,11 +37,10 @@ fn runtime_sources() -> Vec<PathBuf> {
         "edl-kernel/src",
         "edl-controllers/src",
     ];
-    let mut files: Vec<PathBuf> = dirs
-        .iter()
-        .flat_map(|d| std::fs::read_dir(root.join(d)).unwrap().flatten().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "rs"))
-        .collect();
+    let mut files = Vec::new();
+    for d in dirs {
+        collect_rs_files(&root.join(d), &mut files);
+    }
     files.push(root.join("edsc-cli/src/bootstrap.rs"));
     files
 }
