@@ -1229,25 +1229,8 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             spec.initial_capital = capital;
             spec.floor = floor;
 
-            let default_entity = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
-                "foundry_funnel" | "foundry" | "funnel" | "portfolio" => "StartupIdea",
-                "universal_coldstart" | "universal" | "coldstart" | "cold_start" => "WorkItem",
-                "support_pod" => "Ticket",
-                "lead_agency" => "ClientBrief",
-                "micro_saas" => "OpsEvent",
-                "content_desk" => "ContentPiece",
-                "ecommerce" => "Order",
-                "agency" => "ClientProject",
-                "custom" => "WorkItem",
-                _ => "CustomerRequest",
-            };
-            let default_egress_state = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
-                "foundry_funnel" | "foundry" | "funnel" | "portfolio" => "VALIDATED",
-                "universal_coldstart" | "universal" | "coldstart" | "cold_start" | "support_pod" | "micro_saas" => "VERIFIED",
-                "lead_agency" => "QA_PASSED",
-                "content_desk" => "FACT_CHECKED",
-                _ => "COMPLETED",
-            };
+            let (default_entity, default_egress_state) =
+                edsc_cli::preset_default_target(&spec.preset);
             for item in ingress {
                 let (pair, target) = match item.split_once("->") {
                     Some((l, r)) => (l.trim(), Some(r.trim())),
@@ -1662,6 +1645,10 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                     serde_json::to_string_pretty(&out).unwrap_or_else(|_| out.to_string())
                 );
             }
+        }
+
+        Commands::Blueprints => {
+            crate::print_json(&edsc_cli::list_blueprints());
         }
 
         other => return Some(other),

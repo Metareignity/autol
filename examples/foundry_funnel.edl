@@ -35,7 +35,7 @@
         ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(8.0, 12.0), cost: Gamma(2.0, 0.5) }
     }
 
-    *human FoundryPartner {
+    *human PrincipalSteward {
         driver: "human-steward-chief"
         allow_tools: ["filesystem:*", "mcp:*", "notifier:send_alert", "deploy:promote", "treasury:*"]
         ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }
@@ -77,14 +77,14 @@
         settle: $CustomerCash => $FoundryPool(750)
         settle: $CustomerCash => $TaxReserve(250)
 
-    #StartupIdea<ESCALATED> -> *FoundryPartner
+    #StartupIdea<ESCALATED> -> *PrincipalSteward
         spend: $FoundryPool => 25
         ok: -> #StartupIdea<LIVE_TRIAL>
         err: ?escalate -> #StartupIdea<KILLED>
 
     #entity TerminationWorkflow { id: string }
     ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
-    #TerminationWorkflow<INITIATED> -> *FoundryPartner
+    #TerminationWorkflow<INITIATED> -> *PrincipalSteward
         task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
         ok: -> #TerminationWorkflow<CREDS_REVOKED>
         err: ?escalate -> #TerminationWorkflow<INITIATED>

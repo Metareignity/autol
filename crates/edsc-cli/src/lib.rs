@@ -24,7 +24,8 @@ pub mod worm_mirror;
 pub use agent_scaffold::{
     build_proof_card, check_draft_against_company_brain, company_brain_template,
     connect_external_tools, connector_to_edl, export_all_connectors_edl, list_blueprints,
-    list_mcp_presets, parse_company_hard_bans, run_sandbox_replay, scaffold_enterprise,
+    list_mcp_presets, parse_company_hard_bans, preset_default_target, run_sandbox_replay,
+    scaffold_enterprise,
     verify_all_connectors_compile_in_memory, write_autol_workspace, write_scaffold_dir,
     AgentMcpServer, AgentScaffoldError, AutolWorkspacePaths, BlueprintSummary,
     ConnectorEdlExportSummary, DraftComplianceCheck, EgressConnectorSpec, EnterpriseScaffoldSpec,

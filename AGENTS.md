@@ -55,11 +55,13 @@ Layer 3: Enterprise Gateway, Zero-Trust Ports & Compliance
 └── edl-drivers               # MCP JSON-RPC, Substrate, and human-in-the-loop adapters
 
 Layer 2: Distributed Supervision, Durability & Chaos (Pure Execution Plane)
-├── edl-runtime               # Live engine supervisor, multi-tenant isolation, VerifiedEnterpriseBundle verifier/applier
-├── edl-storage               # Encrypted LSM-Tree engine (MemTable, BloomFilter, streaming k-way compactor)
+├── edl-runtime               # Live engine supervisor, multi-tenant isolation, VerifiedEnterpriseBundle verifier/applier (depends on L3 `edl-drivers`)
+├── edl-storage               # Encrypted LSM-Tree engine (MemTable, BloomFilter, streaming k-way compactor) (depends on L3 `edl-kms`)
 ├── edl-raft                  # Raft consensus state machine driving AsyncRaftCluster kernel WAL & snapshot replication
 ├── edl-chaos                 # Fault injection and linearizability checker validating simulated and multi-node failover
 └── edl-wasm-guard            # Fuel-metered Wasmtime module enforcing ledger floor and separation-of-duty checks
+
+> **Known layering exceptions (L2→L3):** `edl-runtime` depends directly on `edl-drivers`, and `edl-storage` depends directly on `edl-kms`. Layers 0–1 have zero outward leaks.
 
 Layer 1: Designer Compiler Plane, Deterministic Engine & Formal Assurance
 ├── edl-designer              # Pure Designer compiler, typed mutation + graft (one proof path), simulator, Designer MCP

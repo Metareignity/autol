@@ -528,6 +528,8 @@ pub(crate) enum Commands {
         #[arg(long, default_value = "designer-steward")]
         key_id: String,
     },
+    /// List all built-in starter enterprise blueprints as JSON
+    Blueprints,
     /// Scaffold a verified starter enterprise (.edl, lazy mcp_upstreams.json, .env.connectors.example)
     Init {
         /// PascalCase enterprise name (e.g. AcmeAutonomousCorp)
