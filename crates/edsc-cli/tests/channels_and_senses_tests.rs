@@ -50,18 +50,36 @@ fn kernel() -> LiveCloudKernel {
     k
 }
 
+fn collect_rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let mut entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            collect_rs_files(&path, out);
+        } else if path.extension().is_some_and(|x| x == "rs") {
+            out.push(path);
+        }
+    }
+}
+
 #[test]
 fn the_supervisor_names_no_design_state() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/supervisor");
+    let mut files = Vec::new();
+    collect_rs_files(&dir, &mut files);
     let mut offenders = Vec::new();
-    for entry in std::fs::read_dir(&dir).unwrap().flatten() {
-        let text = std::fs::read_to_string(entry.path()).unwrap();
+    for path in files {
+        let text = std::fs::read_to_string(&path).unwrap();
         for (n, line) in text.lines().enumerate() {
             let code = line.split("//").next().unwrap_or("");
             if let Some(i) = code.find("\"#") {
                 let rest = &code[i + 2..];
                 if rest.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && rest.contains('<') && rest.contains(">\"") {
-                    offenders.push(format!("{}:{}: {}", entry.path().display(), n + 1, line.trim()));
+                    offenders.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
                 }
             }
         }
