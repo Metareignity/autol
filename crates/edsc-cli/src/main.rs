@@ -532,7 +532,7 @@ pub(crate) enum Commands {
     Init {
         /// PascalCase enterprise name (e.g. AcmeAutonomousCorp)
         name: String,
-        /// Blueprint/preset: "universal_coldstart", "support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", or "custom"
+        /// Blueprint/preset: "foundry_funnel", "universal_coldstart", "support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", or "custom"
         #[arg(long, default_value = "saas")]
         preset: String,
         /// Output layout: "flat" (writes directly to --output-dir) or "autol" (isolates inside <output-dir>/.autol/)

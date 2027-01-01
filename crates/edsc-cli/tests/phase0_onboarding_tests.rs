@@ -237,3 +237,47 @@ fn universal_coldstart_blueprint_company_brain_and_tax_sweep_work_end_to_end() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn foundry_funnel_blueprint_and_example_compile_and_replay_deterministically() {
+    let mut spec = EnterpriseScaffoldSpec::new("MyFoundryCo");
+    spec.preset = "foundry_funnel".to_string();
+    let bundle = scaffold_enterprise(&spec).expect("foundry_funnel scaffolds valid EDL");
+    assert!(bundle.edl_source.contains("role: escrow"));
+    assert!(bundle.edl_source.contains("role: tax"));
+    assert!(bundle.edl_source.contains("SignalAuditLock"));
+    assert!(bundle.edl_source.contains("DemandEvalLock"));
+
+    let req = SandboxReplayRequest {
+        edl_source: Some(bundle.edl_source),
+        edl_path: None,
+        runs: 20,
+        horizon_sec: 15.0,
+        seed: 42,
+        mock_events: 2,
+    };
+    let r1 = run_sandbox_replay(&req).expect("foundry_funnel replays cleanly");
+    let r2 = run_sandbox_replay(&req).expect("deterministic replay");
+    assert!(r1.check_passed && r1.all_floors_intact);
+    assert_eq!(r1.audit_sep_count, 2);
+    assert_eq!(r1.proof_receipt_sha256, r2.proof_receipt_sha256);
+    assert!(r1.ledger_balances.get("$TaxReserve").copied().unwrap_or(0) >= 250);
+    assert!(r1.ledger_balances.contains_key("$ValidationEscrow"));
+
+    let example_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("examples")
+        .join("foundry_funnel.edl");
+    let ex_src = std::fs::read_to_string(&example_path).expect("examples/foundry_funnel.edl exists");
+    let ex_rep = run_sandbox_replay(&SandboxReplayRequest {
+        edl_source: Some(ex_src),
+        edl_path: None,
+        runs: 10,
+        horizon_sec: 10.0,
+        seed: 42,
+        mock_events: 1,
+    })
+    .expect("examples/foundry_funnel.edl passes check and replay");
+    assert!(ex_rep.check_passed && ex_rep.all_floors_intact);
+}

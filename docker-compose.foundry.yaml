@@ -1,0 +1,125 @@
+# Opt-in sidecar stack for the AutoL Startup Foundry Funnel.
+# All services bind strictly to 127.0.0.1 and require explicit secrets (no default credentials).
+# Enable only the profiles you need:
+#   docker compose -f docker-compose.foundry.yaml --profile core up -d
+#   docker compose -f docker-compose.foundry.yaml --profile core --profile signals up -d
+#   docker compose -f docker-compose.foundry.yaml --profile core --profile signals --profile ledger up -d
+#
+# License boundary:
+#   - Tier A (Apache-2.0 / MIT): ntfy, cloudflared, crawl4ai, changedetection, blnk
+#   - Tier B (AGPL-3.0 / mixed — strictly black-box HTTP/API only): listmonk, chatwoot
+#
+# AutoL itself stays 100% headless and runs separately via `edsc up` or `docker-compose.enterprise.yaml`.
+
+services:
+  # --- Profile: core (push-first founder alerts + public HTTPS webhook ingress) ---
+  ntfy:
+    image: binwiederhier/ntfy:v2.11.0
+    profiles: ["core"]
+    command: ["serve"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:80"
+    environment:
+      TZ: UTC
+    volumes:
+      - foundry_ntfy_cache:/var/cache/ntfy
+      - foundry_ntfy_etc:/etc/ntfy
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.2.0
+    profiles: ["core"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN before enabling cloudflared}
+
+  # --- Profile: signals (Stage 1 bulk market/competitor discovery) ---
+  crawl4ai:
+    image: unclecode/crawl4ai:0.4.248
+    profiles: ["signals"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11235:11235"
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?set CRAWL4AI_API_TOKEN before enabling crawl4ai}
+    shm_size: "1gb"
+
+  changedetection:
+    image: ghcr.io/dgtlmoon/changedetection.io:0.48.06
+    profiles: ["signals"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - foundry_changedetection_data:/datastore
+
+  # --- Profile: ledger (Stage 9 double-entry shadow ledger, Apache-2.0) ---
+  blnk-postgres:
+    image: postgres:16-alpine
+    profiles: ["ledger"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${BLNK_DB_USER:?set BLNK_DB_USER}
+      POSTGRES_PASSWORD: ${BLNK_DB_PASSWORD:?set BLNK_DB_PASSWORD}
+      POSTGRES_DB: blnk
+    volumes:
+      - foundry_blnk_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d blnk"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  blnk:
+    image: jerryenebeli/blnk:0.9.3
+    profiles: ["ledger"]
+    restart: unless-stopped
+    depends_on:
+      blnk-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5001:5001"
+    environment:
+      BLNK_DATA_SOURCE_DNS: postgres://${BLNK_DB_USER:?set BLNK_DB_USER}:${BLNK_DB_PASSWORD:?set BLNK_DB_PASSWORD}@blnk-postgres:5432/blnk?sslmode=disable
+
+  # --- Profile: messaging (Stage 5 newsletter/bulk mail — AGPL-3.0 black-box HTTP only) ---
+  listmonk-postgres:
+    image: postgres:16-alpine
+    profiles: ["messaging"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LISTMONK_DB_USER:?set LISTMONK_DB_USER}
+      POSTGRES_PASSWORD: ${LISTMONK_DB_PASSWORD:?set LISTMONK_DB_PASSWORD}
+      POSTGRES_DB: listmonk
+    volumes:
+      - foundry_listmonk_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d listmonk"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  listmonk:
+    image: listmonk/listmonk:v4.1.0
+    profiles: ["messaging"]
+    restart: unless-stopped
+    depends_on:
+      listmonk-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      LISTMONK_app__address: 0.0.0.0:9000
+      LISTMONK_db__host: listmonk-postgres
+      LISTMONK_db__port: "5432"
+      LISTMONK_db__user: ${LISTMONK_DB_USER:?set LISTMONK_DB_USER}
+      LISTMONK_db__password: ${LISTMONK_DB_PASSWORD:?set LISTMONK_DB_PASSWORD}
+      LISTMONK_db__database: listmonk
+
+volumes:
+  foundry_ntfy_cache:
+  foundry_ntfy_etc:
+  foundry_changedetection_data:
+  foundry_blnk_pg:
+  foundry_listmonk_pg:

@@ -1230,6 +1230,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             spec.floor = floor;
 
             let default_entity = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "foundry_funnel" | "foundry" | "funnel" | "portfolio" => "StartupIdea",
                 "universal_coldstart" | "universal" | "coldstart" | "cold_start" => "WorkItem",
                 "support_pod" => "Ticket",
                 "lead_agency" => "ClientBrief",
@@ -1241,6 +1242,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                 _ => "CustomerRequest",
             };
             let default_egress_state = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "foundry_funnel" | "foundry" | "funnel" | "portfolio" => "VALIDATED",
                 "universal_coldstart" | "universal" | "coldstart" | "cold_start" | "support_pod" | "micro_saas" => "VERIFIED",
                 "lead_agency" => "QA_PASSED",
                 "content_desk" => "FACT_CHECKED",

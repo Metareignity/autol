@@ -1,0 +1,97 @@
+@enterprise AutoLFoundry {
+    $ledger FoundryPool<USD> { init: 50000, floor: 10000, burn_rate_daily: 100, role: operating }
+    $ledger ValidationEscrow<USD> { init: 2500, floor: 0, role: escrow }
+    $ledger TaxReserve<USD> { init: 0, floor: 0, role: tax }
+    $ledger CustomerCash<USD> { init: 500000, floor: 0 }
+
+    #entity StartupIdea { id: string }
+    ~fsm #StartupIdea: [DISCOVERED -> SCORED -> SMOKE_TEST -> LIVE_TRIAL -> VALIDATED -> PROMOTED | ESCALATED | KILLED] end: [PROMOTED, KILLED]
+
+    *ai SignalMiner {
+        driver: "claude-3-7-sonnet"
+        allow_tools: ["filesystem:*", "mcp:*", "notifier:send_alert"]
+        deny_tools: ["treasury:*", "deploy:*", "outreach:*"]
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(8.0, 2.0), cost: Gamma(3.0, 1.0) }
+    }
+
+    *machine ScoringGate {
+        driver: "scoring-gate-machine"
+        allow_tools: ["filesystem:*", "mcp:*", "notifier:send_alert"]
+        deny_tools: ["treasury:*", "deploy:*"]
+        ~dist { latency: LogNormal(0.4, 0.1), pass: Beta(14.0, 6.0), cost: Gamma(1.0, 0.2) }
+    }
+
+    *ai OfferBuilder {
+        driver: "claude-3-7-sonnet"
+        allow_tools: ["filesystem:*", "mcp:*"]
+        deny_tools: ["treasury:*", "outreach:*"]
+        ~dist { latency: LogNormal(1.5, 0.3), pass: Beta(9.0, 1.0), cost: Gamma(8.0, 1.5) }
+    }
+
+    *machine DemandGate {
+        driver: "demand-eval-machine"
+        allow_tools: ["filesystem:*", "mcp:*", "notifier:send_alert", "deploy:promote"]
+        deny_tools: ["treasury:*"]
+        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(8.0, 12.0), cost: Gamma(2.0, 0.5) }
+    }
+
+    *human FoundryPartner {
+        driver: "human-steward-chief"
+        allow_tools: ["filesystem:*", "mcp:*", "notifier:send_alert", "deploy:promote", "treasury:*"]
+        ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }
+    }
+
+    !constitution SignalAuditLock {
+        invariant: $FoundryPool >= 10000
+        audit_sep: *SignalMiner.driver != *ScoringGate.driver
+    }
+
+    !constitution DemandEvalLock {
+        invariant: $ValidationEscrow >= 0
+        audit_sep: *OfferBuilder.driver != *DemandGate.driver
+    }
+
+    #StartupIdea<DISCOVERED> -> *SignalMiner
+        spend: $FoundryPool => 5
+        ok: -> #StartupIdea<SCORED>
+        err: ?escalate -> #StartupIdea<KILLED>
+
+    #StartupIdea<SCORED> -> *ScoringGate
+        spend: $FoundryPool => 2
+        guard: !SignalAuditLock.invariant
+        ok: -> #StartupIdea<SMOKE_TEST>
+        err: ?escalate -> #StartupIdea<KILLED>
+
+    #StartupIdea<SMOKE_TEST> -> *OfferBuilder
+        spend: $ValidationEscrow => 50
+        ok: -> #StartupIdea<LIVE_TRIAL>
+        err: ?escalate -> #StartupIdea<ESCALATED>
+
+    #StartupIdea<LIVE_TRIAL> -> *DemandGate
+        spend: $ValidationEscrow => 10
+        guard: !DemandEvalLock.invariant
+        ok: -> #StartupIdea<VALIDATED>
+        err: ?escalate -> #StartupIdea<KILLED>
+
+    #StartupIdea<VALIDATED> -> #StartupIdea<PROMOTED>
+        settle: $CustomerCash => $FoundryPool(750)
+        settle: $CustomerCash => $TaxReserve(250)
+
+    #StartupIdea<ESCALATED> -> *FoundryPartner
+        spend: $FoundryPool => 25
+        ok: -> #StartupIdea<LIVE_TRIAL>
+        err: ?escalate -> #StartupIdea<KILLED>
+
+    #entity TerminationWorkflow { id: string }
+    ~fsm #TerminationWorkflow: [INITIATED -> CREDS_REVOKED] end: [CREDS_REVOKED]
+    #TerminationWorkflow<INITIATED> -> *FoundryPartner
+        task: "revoke_terminated_actor" { difficulty: D2_Scoped, accuracy: Critical, risk: high, domain: SecurityAndAssurance, category: CryptographicAudit, sla_seconds: 900 }
+        ok: -> #TerminationWorkflow<CREDS_REVOKED>
+        err: ?escalate -> #TerminationWorkflow<INITIATED>
+    !revoke_on #TerminationWorkflow<CREDS_REVOKED> performer
+
+    @ingress signal "signal.discovered" -> #StartupIdea<DISCOVERED>
+    @ingress payment "payment.settled" -> #StartupIdea<LIVE_TRIAL>
+    @egress #StartupIdea<VALIDATED> -> deploy "promote" { task_id: task_id, transition: transition, actor: actor }
+    @egress #StartupIdea<KILLED> -> notifier "send_alert" { task_id: task_id, transition: transition, actor: actor }
+}

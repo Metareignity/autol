@@ -401,8 +401,39 @@ fn find_multi_role_blueprint(preset: &str) -> Option<&'static MultiRoleBlueprint
 
 /// Lists all built-in starter blueprints (`universal_coldstart` + 4 multi-role + 3 legacy presets).
 pub fn list_blueprints() -> Vec<BlueprintSummary> {
-    let mut out = vec![BlueprintSummary {
-        id: "universal_coldstart".to_string(),
+    let mut out = vec![
+        BlueprintSummary {
+            id: "foundry_funnel".to_string(),
+            title: "Startup Foundry Funnel (Bulk Ideas -> Kill/Promote)".to_string(),
+            summary: "Shared $FoundryPool + $ValidationEscrow funnel (#StartupIdea: DISCOVERED -> SCORED -> SMOKE_TEST -> LIVE_TRIAL -> VALIDATED -> PROMOTED | KILLED) with dual audit_sep gates and 75/25 $FoundryPool/$TaxReserve sweep.".to_string(),
+            entity: "StartupIdea".to_string(),
+            multi_role: true,
+            audit_sep: true,
+            revenue_loop: true,
+            actors: vec![
+                "SignalMiner".to_string(),
+                "ScoringGate".to_string(),
+                "OfferBuilder".to_string(),
+                "DemandGate".to_string(),
+                "PrincipalSteward".to_string(),
+            ],
+            default_ingress: vec![
+                "signal:signal.discovered".to_string(),
+                "payment:payment.settled".to_string(),
+            ],
+            default_egress: vec![
+                "deploy:promote".to_string(),
+                "notifier:send_alert".to_string(),
+            ],
+            recommended_mcp_presets: vec![
+                "stripe".to_string(),
+                "github".to_string(),
+                "postgres".to_string(),
+                "slack".to_string(),
+            ],
+        },
+        BlueprintSummary {
+            id: "universal_coldstart".to_string(),
         title: "Universal Cold-Start Enterprise (Any Company / Any Idea)".to_string(),
         summary: "Demand loop (#Lead -> ComplianceGate with audit_sep) + $ValidationBudget cap + Fulfillment (#WorkItem -> QualityVerifier with audit_sep) + 75/25 $Treasury/$TaxReserve split, grounded in .autol/company.md.".to_string(),
         entity: "WorkItem".to_string(),
@@ -559,6 +590,13 @@ pub fn list_mcp_presets() -> Vec<McpPresetEntry> {
     ]
 }
 
+fn is_foundry_funnel(preset: &str) -> bool {
+    matches!(
+        normalize_preset_id(preset).as_str(),
+        "foundry_funnel" | "foundry" | "funnel" | "portfolio"
+    )
+}
+
 fn is_universal_coldstart(preset: &str) -> bool {
     matches!(
         normalize_preset_id(preset).as_str(),
@@ -661,6 +699,39 @@ fn preset_defaults(
     Vec<IngressConnectorSpec>,
     Vec<EgressConnectorSpec>,
 ) {
+    if is_foundry_funnel(preset) {
+        return (
+            "StartupIdea",
+            vec![
+                IngressConnectorSpec {
+                    tool: "signal".to_string(),
+                    event: "signal.discovered".to_string(),
+                    entity: "StartupIdea".to_string(),
+                    state: "DISCOVERED".to_string(),
+                },
+                IngressConnectorSpec {
+                    tool: "payment".to_string(),
+                    event: "payment.settled".to_string(),
+                    entity: "StartupIdea".to_string(),
+                    state: "LIVE_TRIAL".to_string(),
+                },
+            ],
+            vec![
+                EgressConnectorSpec {
+                    entity: "StartupIdea".to_string(),
+                    state: "VALIDATED".to_string(),
+                    tool: "deploy".to_string(),
+                    action: "promote".to_string(),
+                },
+                EgressConnectorSpec {
+                    entity: "StartupIdea".to_string(),
+                    state: "KILLED".to_string(),
+                    tool: "notifier".to_string(),
+                    action: "send_alert".to_string(),
+                },
+            ],
+        );
+    }
     if is_universal_coldstart(preset) {
         return (
             "WorkItem",
@@ -872,7 +943,60 @@ pub fn scaffold_enterprise(spec: &EnterpriseScaffoldSpec) -> Result<ScaffoldBund
         .unwrap_or("claude-3-7-sonnet");
 
     let mut edl = String::new();
-    if is_universal_coldstart(&spec.preset) {
+    if is_foundry_funnel(&spec.preset) {
+        edl.push_str(&format!("@enterprise {} {{\n", spec.name));
+        edl.push_str(&format!(
+            "    $ledger FoundryPool<{}> {{ init: {}, floor: {}, burn_rate_daily: {}, role: operating }}\n",
+            spec.currency,
+            spec.initial_capital.max(50_000),
+            spec.floor.max(5_000),
+            spec.burn_rate_daily
+        ));
+        edl.push_str(&format!(
+            "    $ledger ValidationEscrow<{}> {{ init: 2500, floor: 0, role: escrow }}\n",
+            spec.currency
+        ));
+        edl.push_str(&format!(
+            "    $ledger TaxReserve<{}> {{ init: 0, floor: 0, role: tax }}\n",
+            spec.currency
+        ));
+        edl.push_str(&format!(
+            "    $ledger CustomerCash<{}> {{ init: 500000, floor: 0 }}\n\n",
+            spec.currency
+        ));
+        edl.push_str("    #entity StartupIdea { id: string }\n");
+        edl.push_str("    ~fsm #StartupIdea: [DISCOVERED -> SCORED -> SMOKE_TEST -> LIVE_TRIAL -> VALIDATED -> PROMOTED | ESCALATED | KILLED] end: [PROMOTED, KILLED]\n\n");
+        edl.push_str(&format!(
+            "    *ai SignalMiner {{\n        driver: \"{}\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\", \"notifier:send_alert\"]\n        deny_tools: [\"treasury:*\", \"deploy:*\", \"outreach:*\"]\n        ~dist {{ latency: LogNormal(1.0, 0.2), pass: Beta(8.0, 2.0), cost: Gamma(3.0, 1.0) }}\n    }}\n\n",
+            driver
+        ));
+        edl.push_str(
+            "    *machine ScoringGate {\n        driver: \"scoring-gate-machine\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\", \"notifier:send_alert\"]\n        deny_tools: [\"treasury:*\", \"deploy:*\"]\n        ~dist { latency: LogNormal(0.4, 0.1), pass: Beta(14.0, 6.0), cost: Gamma(1.0, 0.2) }\n    }\n\n",
+        );
+        edl.push_str(&format!(
+            "    *ai OfferBuilder {{\n        driver: \"{}\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\"]\n        deny_tools: [\"treasury:*\", \"outreach:*\"]\n        ~dist {{ latency: LogNormal(1.5, 0.3), pass: Beta(9.0, 1.0), cost: Gamma(8.0, 1.5) }}\n    }}\n\n",
+            driver
+        ));
+        edl.push_str(
+            "    *machine DemandGate {\n        driver: \"demand-eval-machine\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\", \"notifier:send_alert\", \"deploy:promote\"]\n        deny_tools: [\"treasury:*\"]\n        ~dist { latency: LogNormal(1.0, 0.2), pass: Beta(8.0, 12.0), cost: Gamma(2.0, 0.5) }\n    }\n\n",
+        );
+        edl.push_str(
+            "    *human PrincipalSteward {\n        driver: \"human-steward-chief\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\", \"notifier:send_alert\", \"deploy:promote\", \"treasury:*\"]\n        ~dist { latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }\n    }\n\n",
+        );
+        edl.push_str(&format!(
+            "    !constitution SignalAuditLock {{\n        invariant: $FoundryPool >= {}\n        audit_sep: *SignalMiner.driver != *ScoringGate.driver\n    }}\n\n",
+            spec.floor.max(5_000)
+        ));
+        edl.push_str(
+            "    !constitution DemandEvalLock {\n        invariant: $ValidationEscrow >= 0\n        audit_sep: *OfferBuilder.driver != *DemandGate.driver\n    }\n\n",
+        );
+        edl.push_str("    #StartupIdea<DISCOVERED> -> *SignalMiner\n        spend: $FoundryPool => 5\n        ok: -> #StartupIdea<SCORED>\n        err: ?escalate -> #StartupIdea<KILLED>\n\n");
+        edl.push_str("    #StartupIdea<SCORED> -> *ScoringGate\n        spend: $FoundryPool => 2\n        guard: !SignalAuditLock.invariant\n        ok: -> #StartupIdea<SMOKE_TEST>\n        err: ?escalate -> #StartupIdea<KILLED>\n\n");
+        edl.push_str("    #StartupIdea<SMOKE_TEST> -> *OfferBuilder\n        spend: $ValidationEscrow => 50\n        ok: -> #StartupIdea<LIVE_TRIAL>\n        err: ?escalate -> #StartupIdea<ESCALATED>\n\n");
+        edl.push_str("    #StartupIdea<LIVE_TRIAL> -> *DemandGate\n        spend: $ValidationEscrow => 10\n        guard: !DemandEvalLock.invariant\n        ok: -> #StartupIdea<VALIDATED>\n        err: ?escalate -> #StartupIdea<KILLED>\n\n");
+        edl.push_str("    #StartupIdea<VALIDATED> -> #StartupIdea<PROMOTED>\n        settle: $CustomerCash => $FoundryPool(750)\n        settle: $CustomerCash => $TaxReserve(250)\n\n");
+        edl.push_str("    #StartupIdea<ESCALATED> -> *PrincipalSteward\n        spend: $FoundryPool => 25\n        ok: -> #StartupIdea<LIVE_TRIAL>\n        err: ?escalate -> #StartupIdea<KILLED>\n\n");
+    } else if is_universal_coldstart(&spec.preset) {
         let mut dispatch_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
         let mut quality_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
         let mut steward_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
@@ -2172,7 +2296,7 @@ impl AgentMcpServer {
                         "name": { "type": "string" },
                         "preset": {
                             "type": "string",
-                            "enum": ["universal_coldstart", "support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", "custom"]
+                            "enum": ["foundry_funnel", "universal_coldstart", "support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", "custom"]
                         },
                         "currency": { "type": "string" },
                         "initial_capital": { "type": "integer" },
