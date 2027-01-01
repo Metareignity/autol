@@ -140,30 +140,45 @@ cargo install --path crates/edsc-cli
 
 > **Windows / low-disk tip:** Set `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, and `CARGO_PROFILE_TEST_DEBUG=0` for full workspace builds/tests to keep `target/` small and avoid MSVC `LNK1140` PDB limits.
 
-### 2. Scaffold, Verify, Simulate & Pack Evidence
+### 2. Scaffold (`.autol/`), Connect Your IDE, Simulate & Emit a Proof Card
 
 ```bash
-# Scaffold a verified starter enterprise (.edl, mcp_upstreams.json, .env.connectors.example)
-edsc init AcmeCorp --preset saas --output-dir ./acme-demo
-edsc check ./acme-demo/acmecorp.edl
+# Scaffold a multi-role blueprint strictly inside .autol/ (never overwrites root AGENTS.md / .mcp.json)
+# Blueprints: support_pod | lead_agency | micro_saas | content_desk (plus legacy saas, ecommerce, agency)
+edsc init AcmeCorp --preset micro_saas --layout autol --output-dir .
+edsc check .autol/enterprise.edl
 
-# Format canonically and verify formatting
-edsc fmt ./acme-demo/acmecorp.edl
-edsc fmt ./acme-demo/acmecorp.edl --check
+# Safely preview (dry-run) or apply (--apply) pure-designer MCP config with .bak backup
+edsc connect --target cursor,claude --project-root .
+edsc connect --target cursor,claude --project-root . --apply
 
-# Verify the full reference enterprise design
+# Emit a secret-free, deterministic Proof Card (static check + Monte Carlo + in-memory replay)
+edsc proof-card .autol/enterprise.edl --out .autol/proof/proof_card.md
+
+# Or try the full reference enterprise design
 edsc check examples/autosaas_micro_1k.edl
-
-# Inspect org hierarchy, actors, teams, reporting lines, and scopes
 edsc hierarchy examples/autosaas_micro_1k.edl
-
-# Run a parallel Monte Carlo simulation (100 timelines × 30 simulated days)
 edsc sim examples/autosaas_micro_1k.edl --runs 100 --days 30
-
-# Generate and verify a multi-framework compliance evidence pack
 edsc compliance-pack examples/autosaas_micro_1k.edl --out target/compliance_pack
 edsc verify-pack target/compliance_pack --allow-unsigned
 ```
+
+**Real `edsc proof-card examples/micro_software_corp.edl` output (`v0.2.0`):**
+
+```text
+### AutoL Proof Card — `MicroSoftwareCorp` (VERIFIED)
+Static & Circuit Ruleset:  v17 (PASS)  |  audit_sep Rules: 1
+Monte Carlo (100 × 30d):   100.0% survival (mean ending treasury: 190838.00)
+Sandbox Replay (seed 42):  9 transitions executed, floors intact: true
+Topology SHA-256:          76edbef5acaf2908
+Receipt SHA-256:           7b372a5dc081d869
+Ending Balances:           $ComputePool: 5000 | $CustomerCash: 495500 | $Treasury: 54320
+```
+
+**Visual Companion & Zero-Install Options**
+- **Local Visual Cockpit (separate repo, zero deps, zero UI inside `autol`):** [Metareignity/autol-cockpit](https://github.com/Metareignity/autol-cockpit) — Blueprint & Sandbox UI, live SSE Org Graph (`GET /api/v1/events`), Vitals, and human-only Steward Approval Inbox.
+- **Standalone Skill & MCP Plugin:** [Metareignity/autol-enterprise-skill](https://github.com/Metareignity/autol-enterprise-skill) — defaults to `edsc agent-mcp --pure-designer` for Cursor, Claude Code, Codex CLI, Antigravity, and Gemini CLI.
+- **Packaging & Codespace:** [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json), [packaging/homebrew/autol.rb](packaging/homebrew/autol.rb), and [packaging/scoop/autol.json](packaging/scoop/autol.json) *(pinned to verified `v0.2.0` SHA-256 checksums)*.
 
 ### 3. Black-Box Staging Simulation (`sim-world`)
 
@@ -223,15 +238,15 @@ Dependencies flow strictly inward. Inner crates (`edl-ast`, `edl-parser`, `edl-c
 
 ## CLI Reference
 
-Run `edsc --help` or `edsc <command> --help` for flags across all **35 subcommands**:
+Run `edsc --help` or `edsc <command> --help` for flags across all **40 subcommands**:
 
 | Category | Subcommands |
 |---|---|
 | **Design & Compile** | `init` · `check` · `fmt` · `build` · `build-bundle` · `sdk` *(Python/TypeScript)* · `lsp` |
-| **Simulate & Inspect** | `sim` · `sim-world` · `report` · `hierarchy` · `tasks` · `competency` · `chaos` *(prototype)* · `perfection-test` *(heuristic)* |
-| **Operate & Deploy** | `bootstrap` · `preflight` · `daemon` *(alias: `studio`)* · `run` · `wal-repair` · `workspace` · `sign-decision` · `telemetry` · `operator` · `gitea-sync` · `simulate-payments` |
+| **Simulate & Inspect** | `sim` · `sim-world` · `proof-card` · `report` · `hierarchy` · `tasks` · `competency` · `chaos` *(prototype)* · `perfection-test` *(heuristic)* |
+| **Operate & Deploy** | `bootstrap` · `preflight` · `up` · `status` · `down` · `daemon` *(alias: `studio`)* · `run` · `wal-repair` · `workspace` · `sign-decision` · `telemetry` · `operator` · `gitea-sync` · `simulate-payments` |
 | **Compliance & Security** | `audit` · `ai-act` · `compliance-pack` · `verify-pack` · `host-audit` |
-| **AI Agents & MCP** | `agent-mcp` · `mcp` · `designer-mcp` · `connectors` |
+| **AI Agents & MCP** | `connect` · `agent-mcp` *(`--pure-designer`)* · `mcp` · `designer-mcp` · `connectors` |
 
 ---
 
@@ -252,9 +267,10 @@ Run `edsc --help` or `edsc <command> --help` for flags across all **35 subcomman
 ## AI Agent Integration & External Connectors
 
 ### Skill & MCP Bundle
-AutoL ships a progressive-disclosure skill + MCP bundle in [skill/autol-enterprise/](skill/autol-enterprise/README.md) for **Antigravity**, **Claude Code**, **Codex CLI**, **Cursor**, and **Gemini CLI**:
-- `edsc agent-mcp` — scaffold, verify, search/onboard external connectors, run `sim-world`, and bootstrap.
-- `edsc mcp <file.edl> --upstreams mcp_upstreams.json` — lazy worker MCP multiplexer keeping external catalogs behind `mcp_tool_search`.
+AutoL ships a progressive-disclosure skill + `--pure-designer` MCP bundle in [skill/autol-enterprise/](skill/autol-enterprise/README.md) (mirrored standalone at [Metareignity/autol-enterprise-skill](https://github.com/Metareignity/autol-enterprise-skill)) for **Antigravity**, **Claude Code**, **Codex CLI**, **Cursor**, and **Gemini CLI**:
+- `edsc connect --target cursor,claude --apply` — safe dry-run-first merger with `.bak` backup pointing to `edsc agent-mcp --pure-designer`.
+- `edsc agent-mcp --pure-designer` — safe default for untrusted chat sessions (blueprints, scaffold, connect, MCP presets, deterministic sandbox replay, Proof Cards — no daemon spawning, no key generation, no vault writes).
+- `edsc mcp <file.edl> --upstreams mcp_upstreams.json` — Host-Worker MCP pull (`autol_claim_task` / `autol_submit_task`) keeping external hubs lazily behind `mcp_tool_search`.
 - `edsc designer-mcp` — isolated Pure Designer MCP server for typed edits and verified bundle compilation.
 
 ### Opt-In External Connector Catalogs
