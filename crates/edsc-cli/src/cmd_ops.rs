@@ -1230,6 +1230,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
             spec.floor = floor;
 
             let default_entity = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "universal_coldstart" | "universal" | "coldstart" | "cold_start" => "WorkItem",
                 "support_pod" => "Ticket",
                 "lead_agency" => "ClientBrief",
                 "micro_saas" => "OpsEvent",
@@ -1240,7 +1241,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                 _ => "CustomerRequest",
             };
             let default_egress_state = match spec.preset.trim().to_ascii_lowercase().replace('-', "_").as_str() {
-                "support_pod" | "micro_saas" => "VERIFIED",
+                "universal_coldstart" | "universal" | "coldstart" | "cold_start" | "support_pod" | "micro_saas" => "VERIFIED",
                 "lead_agency" => "QA_PASSED",
                 "content_desk" => "FACT_CHECKED",
                 _ => "COMPLETED",
@@ -1319,6 +1320,7 @@ pub(crate) fn handle_ops_cmd(cmd: Commands) -> Option<Commands> {
                         "layout": "autol",
                         "autol_dir": paths.autol_dir,
                         "edl_path": paths.edl_path,
+                        "company_brain_path": paths.company_brain_path,
                         "mcp_upstreams_path": paths.mcp_upstreams_path,
                         "env_example_path": paths.env_example_path,
                         "state_dir": paths.state_dir,

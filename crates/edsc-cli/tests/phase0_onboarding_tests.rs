@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
 use edsc_cli::{
-    build_proof_card, connect_ide_targets, inspect_daemon_status, scaffold_enterprise,
-    AgentMcpServer, DaemonMetadata, EnterpriseScaffoldSpec, IdeConnectError, IdeTarget,
-    SandboxReplayRequest, DAEMON_META_FILENAME,
+    build_proof_card, check_draft_against_company_brain, company_brain_template,
+    connect_ide_targets, inspect_daemon_status, parse_company_hard_bans, run_sandbox_replay,
+    scaffold_enterprise, write_autol_workspace, AgentMcpServer, DaemonMetadata,
+    EnterpriseScaffoldSpec, IdeConnectError, IdeTarget, SandboxReplayRequest,
+    DAEMON_META_FILENAME,
 };
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -169,4 +171,69 @@ fn daemon_status_detects_stopped_and_stale_metadata() {
     assert!(!stale.lock_held);
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn universal_coldstart_blueprint_company_brain_and_tax_sweep_work_end_to_end() {
+    let mut spec = EnterpriseScaffoldSpec::new("AnyIdeaCo");
+    spec.preset = "universal_coldstart".to_string();
+    let bundle = scaffold_enterprise(&spec).expect("universal_coldstart scaffolds valid EDL");
+    assert!(bundle.edl_source.contains("role: tax"));
+    assert!(bundle.edl_source.contains("$ValidationBudget"));
+    assert!(bundle.edl_source.contains("DemandComplianceLock"));
+    assert!(bundle.edl_source.contains("deny_tools: [\"treasury:*\", \"outreach:*\"]"));
+
+    // .autol/company.md is generated cleanly and never overwritten on re-scaffold
+    let root = unique_dir("coldstart-ws");
+    let paths = write_autol_workspace(&root, &bundle).unwrap();
+    assert!(paths.company_brain_path.exists());
+    let default_md = std::fs::read_to_string(&paths.company_brain_path).unwrap();
+    assert!(default_md.contains("AnyIdeaCo"));
+    let bans = parse_company_hard_bans(&default_md);
+    assert!(bans.iter().any(|b| b.contains("guaranteed ROI")));
+    let blocked = check_draft_against_company_brain(&default_md, "We promise guaranteed ROI today!");
+    assert!(!blocked.allowed);
+    assert_eq!(blocked.matched_bans, vec!["guaranteed ROI"]);
+    let ok = check_draft_against_company_brain(&default_md, "Cut workflow drift with deterministic checks.");
+    assert!(ok.allowed);
+
+    std::fs::write(&paths.company_brain_path, "CUSTOM_BRAIN_KEEP").unwrap();
+    let _ = write_autol_workspace(&root, &bundle).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&paths.company_brain_path).unwrap(),
+        "CUSTOM_BRAIN_KEEP"
+    );
+
+    // Deterministic replay exercises Demand (#Lead) + Fulfillment (#WorkItem) + 75/25 TaxReserve sweep
+    let req = SandboxReplayRequest {
+        edl_source: Some(bundle.edl_source),
+        edl_path: None,
+        runs: 20,
+        horizon_sec: 15.0,
+        seed: 42,
+        mock_events: 2,
+    };
+    let receipt = run_sandbox_replay(&req).expect("universal_coldstart replays deterministically");
+    assert!(receipt.check_passed);
+    assert!(receipt.all_floors_intact);
+    assert_eq!(receipt.audit_sep_count, 2);
+    assert!(receipt.transitions_executed >= 6);
+    assert_eq!(receipt.ledger_balances.get("$TaxReserve").copied().unwrap_or(0), 100);
+    assert_eq!(receipt.ledger_balances.get("$ValidationBudget").copied().unwrap_or(0), 92);
+    assert_eq!(receipt.ledger_balances.get("$Treasury").copied().unwrap_or(0), 25_260);
+
+    // Template helper & pure-designer MCP exposure
+    assert!(company_brain_template("SolarOps").contains("SolarOps"));
+    let srv = AgentMcpServer::pure_designer("cs-ws", PathBuf::from("edsc"));
+    let resp = serde_json::to_value(
+        srv.handle_request(&serde_json::to_vec(&json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "agent_company_brain_template", "arguments": { "name": "SolarOps" } }
+        })).unwrap()).unwrap()
+    ).unwrap();
+    assert_eq!(resp["result"]["structuredContent"]["path"], ".autol/company.md");
+
+    let _ = std::fs::remove_dir_all(&root);
 }

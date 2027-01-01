@@ -200,11 +200,18 @@ pub struct McpPresetEntry {
 pub struct AutolWorkspacePaths {
     pub autol_dir: PathBuf,
     pub edl_path: PathBuf,
+    pub company_brain_path: PathBuf,
     pub mcp_upstreams_path: PathBuf,
     pub env_example_path: PathBuf,
     pub state_dir: PathBuf,
     pub proof_dir: PathBuf,
     pub gitignore_path: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftComplianceCheck {
+    pub allowed: bool,
+    pub matched_bans: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -392,11 +399,41 @@ fn find_multi_role_blueprint(preset: &str) -> Option<&'static MultiRoleBlueprint
     MULTI_ROLE_BLUEPRINTS.iter().find(|bp| bp.id == norm)
 }
 
-/// Lists all built-in starter blueprints (4 multi-role autonomous companies + 3 legacy presets).
+/// Lists all built-in starter blueprints (`universal_coldstart` + 4 multi-role + 3 legacy presets).
 pub fn list_blueprints() -> Vec<BlueprintSummary> {
-    let mut out: Vec<BlueprintSummary> = MULTI_ROLE_BLUEPRINTS
-        .iter()
-        .map(|bp| BlueprintSummary {
+    let mut out = vec![BlueprintSummary {
+        id: "universal_coldstart".to_string(),
+        title: "Universal Cold-Start Enterprise (Any Company / Any Idea)".to_string(),
+        summary: "Demand loop (#Lead -> ComplianceGate with audit_sep) + $ValidationBudget cap + Fulfillment (#WorkItem -> QualityVerifier with audit_sep) + 75/25 $Treasury/$TaxReserve split, grounded in .autol/company.md.".to_string(),
+        entity: "WorkItem".to_string(),
+        multi_role: true,
+        audit_sep: true,
+        revenue_loop: true,
+        actors: vec![
+            "OutreachWriter".to_string(),
+            "ComplianceGate".to_string(),
+            "ChannelDispatcher".to_string(),
+            "OperatorBot".to_string(),
+            "QualityVerifier".to_string(),
+            "PrincipalSteward".to_string(),
+        ],
+        default_ingress: vec![
+            "payment:payment.settled".to_string(),
+            "lead:lead.discovered".to_string(),
+        ],
+        default_egress: vec![
+            "notifier:send_update".to_string(),
+            "outreach:send_message".to_string(),
+        ],
+        recommended_mcp_presets: vec![
+            "stripe".to_string(),
+            "slack".to_string(),
+            "email_smtp".to_string(),
+            "postgres".to_string(),
+            "github".to_string(),
+        ],
+    }];
+    out.extend(MULTI_ROLE_BLUEPRINTS.iter().map(|bp| BlueprintSummary {
             id: bp.id.to_string(),
             title: bp.title.to_string(),
             summary: bp.summary.to_string(),
@@ -412,8 +449,7 @@ pub fn list_blueprints() -> Vec<BlueprintSummary> {
             default_ingress: vec![format!("{}:{}", bp.ingress_tool, bp.ingress_event)],
             default_egress: vec![format!("{}:{}", bp.egress_tool, bp.egress_action)],
             recommended_mcp_presets: bp.mcp_presets.iter().map(|s| (*s).to_string()).collect(),
-        })
-        .collect();
+        }));
     for (id, title, entity, summary, ing, eg) in [
         (
             "saas",
@@ -523,6 +559,101 @@ pub fn list_mcp_presets() -> Vec<McpPresetEntry> {
     ]
 }
 
+fn is_universal_coldstart(preset: &str) -> bool {
+    matches!(
+        normalize_preset_id(preset).as_str(),
+        "universal_coldstart" | "universal" | "coldstart" | "cold_start"
+    )
+}
+
+/// Renders the universal `.autol/company.md` Company Brain template for any company or idea.
+pub fn company_brain_template(enterprise_name: &str) -> String {
+    format!(
+        r#"# Company Brain — {enterprise_name}
+
+> Universal grounding file for every `*ai`, `*machine`, and `*human` actor in `.autol/`.
+> Edit freely; `edsc` never overwrites an existing `company.md`.
+
+## 1. One-Line Idea & Business Model
+- **Name:** {enterprise_name}
+- **Model:** (SaaS | Productized Agency | E-Commerce | Media/Newsletter | Marketplace | Consulting | Local Service | ML Lab | Custom)
+- **Idea:** Describe in one sentence what you sell and the painful problem it eliminates.
+
+## 2. Ideal Customer Profile (ICP)
+- **Who buys:** (Role, company size, niche, or consumer segment)
+- **Trigger moment:** When do they urgently look for this?
+- **Where to reach them:** (Search, X/LinkedIn, GitHub, Reddit, partnerships, cold email, referrals)
+
+## 3. Offer & Pricing
+- **Core offer:** What exact outcome is delivered?
+- **Price & billing:** (One-time | Monthly | Usage | Retainer | Merchant of Record recommended for global tax)
+- **Guarantee / refund policy:** Plain-language terms.
+
+## 4. Brand Voice & Positioning
+- **Tone:** Direct, honest, concrete, zero hype.
+- **Proof points:** Link only real verified outcomes (never invent testimonials or revenue).
+
+## 5. Hard Bans (Enforced by ComplianceGate)
+<!-- One banned phrase or claim per bullet. Used by ComplianceGate to block unsafe drafts. -->
+- guaranteed ROI
+- fake testimonial
+- 100% risk-free
+- unverified revenue claim
+
+## 6. Fulfillment & Quality Bar (Checked by QualityVerifier)
+- **Acceptance criteria:** What must be true before delivery or `@egress` fires?
+- **Escalation rule:** Any spend above threshold, refund dispute, legal question, or missing context escalates to `*human PrincipalSteward`.
+
+## 7. Validation Gate ($ValidationBudget)
+- **Budget cap:** `$ValidationBudget` (default 100 units)
+- **Kill / pivot criteria:** If budget hits floor or 14 days pass with 0 live external payments, pause outreach and escalate `KILL_OR_PIVOT`.
+
+## 8. FAQ & Common Objections
+- **Objection 1:** ...
+- **Objection 2:** ...
+
+## 9. Rolling Lessons (Updated From Escalations & Evolution Trials)
+- (Append concise lessons learned from real customer replies, failed tasks, and kept evolution trials.)
+"#
+    )
+}
+
+/// Parses bullet items under `## 5. Hard Bans` from `.autol/company.md`.
+pub fn parse_company_hard_bans(company_md: &str) -> Vec<String> {
+    let mut in_bans = false;
+    let mut bans = Vec::new();
+    for raw in company_md.lines() {
+        let line = raw.trim();
+        if line.starts_with("## ") {
+            in_bans = line.to_ascii_lowercase().contains("hard bans");
+            continue;
+        }
+        if !in_bans || line.starts_with("<!--") || line.is_empty() {
+            continue;
+        }
+        if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            let clean = item.trim();
+            if !clean.is_empty() {
+                bans.push(clean.to_string());
+            }
+        }
+    }
+    bans
+}
+
+/// Checks an outbound draft against the hard-ban phrases declared in `.autol/company.md`.
+pub fn check_draft_against_company_brain(company_md: &str, draft: &str) -> DraftComplianceCheck {
+    let lower_draft = draft.to_ascii_lowercase();
+    let matched_bans: Vec<String> = parse_company_hard_bans(company_md)
+        .into_iter()
+        .filter(|ban| lower_draft.contains(&ban.to_ascii_lowercase()))
+        .collect();
+    DraftComplianceCheck {
+        allowed: matched_bans.is_empty(),
+        matched_bans,
+    }
+}
+
 fn preset_defaults(
     preset: &str,
 ) -> (
@@ -530,6 +661,39 @@ fn preset_defaults(
     Vec<IngressConnectorSpec>,
     Vec<EgressConnectorSpec>,
 ) {
+    if is_universal_coldstart(preset) {
+        return (
+            "WorkItem",
+            vec![
+                IngressConnectorSpec {
+                    tool: "payment".to_string(),
+                    event: "payment.settled".to_string(),
+                    entity: "WorkItem".to_string(),
+                    state: "RECEIVED".to_string(),
+                },
+                IngressConnectorSpec {
+                    tool: "lead".to_string(),
+                    event: "lead.discovered".to_string(),
+                    entity: "Lead".to_string(),
+                    state: "DISCOVERED".to_string(),
+                },
+            ],
+            vec![
+                EgressConnectorSpec {
+                    entity: "WorkItem".to_string(),
+                    state: "VERIFIED".to_string(),
+                    tool: "notifier".to_string(),
+                    action: "send_update".to_string(),
+                },
+                EgressConnectorSpec {
+                    entity: "Lead".to_string(),
+                    state: "COMPLIANCE_CHECKED".to_string(),
+                    tool: "outreach".to_string(),
+                    action: "send_message".to_string(),
+                },
+            ],
+        );
+    }
     if let Some(bp) = find_multi_role_blueprint(preset) {
         return (
             bp.entity,
@@ -708,7 +872,104 @@ pub fn scaffold_enterprise(spec: &EnterpriseScaffoldSpec) -> Result<ScaffoldBund
         .unwrap_or("claude-3-7-sonnet");
 
     let mut edl = String::new();
-    if let Some(bp) = find_multi_role_blueprint(&spec.preset) {
+    if is_universal_coldstart(&spec.preset) {
+        let mut dispatch_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
+        let mut quality_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
+        let mut steward_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
+        for e in &egress {
+            let perm = format!("{}:{}", e.tool, e.action);
+            if !steward_allow.contains(&perm) {
+                steward_allow.push(perm.clone());
+            }
+            if e.entity == "Lead" && !dispatch_allow.contains(&perm) {
+                dispatch_allow.push(perm.clone());
+            }
+            if e.entity != "Lead" && !quality_allow.contains(&perm) {
+                quality_allow.push(perm);
+            }
+        }
+        let quote_list = |xs: &[String]| {
+            xs.iter()
+                .map(|p| format!("\"{}\"", p))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let treasury_settle = 150i64;
+        let tax_settle = 50i64;
+
+        edl.push_str(&format!("@enterprise {} {{\n", spec.name));
+        edl.push_str(&format!(
+            "    $ledger Treasury<{}> {{ init: {}, floor: {}, burn_rate_daily: {}, role: operating }}\n",
+            spec.currency, spec.initial_capital, spec.floor, spec.burn_rate_daily
+        ));
+        edl.push_str(&format!(
+            "    $ledger TaxReserve<{}> {{ init: 0, floor: 0, role: tax }}\n",
+            spec.currency
+        ));
+        edl.push_str(&format!(
+            "    $ledger ValidationBudget<{}> {{ init: 100, floor: 0 }}\n",
+            spec.currency
+        ));
+        edl.push_str(&format!(
+            "    $ledger CustomerCash<{}> {{ init: 500000, floor: 0 }}\n\n",
+            spec.currency
+        ));
+
+        edl.push_str("    #entity Lead { id: string }\n");
+        edl.push_str("    ~fsm #Lead: [DISCOVERED -> DRAFTED -> COMPLIANCE_CHECKED -> SENT | SUPPRESSED | FAILED] end: [SENT, SUPPRESSED, FAILED]\n");
+        edl.push_str("    #entity WorkItem { id: string }\n");
+        edl.push_str("    ~fsm #WorkItem: [RECEIVED -> PRODUCED -> VERIFIED -> COMPLETED | ESCALATED | FAILED] end: [COMPLETED, FAILED]\n\n");
+
+        // Demand-side actors: OutreachWriter drafts only (no send permission!); ComplianceGate enforces audit_sep.
+        edl.push_str(&format!(
+            "    *ai OutreachWriter {{\n        driver: \"{}\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\"]\n        deny_tools: [\"treasury:*\", \"outreach:*\"]\n        ~dist {{ latency: LogNormal(1.0, 0.2), pass: Beta(9.0, 1.0), cost: Gamma(2.0, 0.5) }}\n    }}\n\n",
+            driver
+        ));
+        edl.push_str(&format!(
+            "    *machine ComplianceGate {{\n        driver: \"compliance-gate-machine\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:*\"]\n        ~dist {{ latency: LogNormal(0.3, 0.1), pass: Beta(19.0, 1.0), cost: Gamma(1.0, 0.2) }}\n    }}\n\n",
+            quote_list(&dispatch_allow)
+        ));
+        edl.push_str(&format!(
+            "    *machine ChannelDispatcher {{\n        driver: \"channel-dispatch-machine\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:*\"]\n        ~dist {{ latency: LogNormal(0.5, 0.1), pass: Beta(19.0, 1.0), cost: Gamma(1.0, 0.2) }}\n    }}\n\n",
+            quote_list(&dispatch_allow)
+        ));
+
+        // Fulfillment-side actors: OperatorBot produces; independent QualityVerifier gates delivery (audit_sep).
+        edl.push_str(&format!(
+            "    *ai OperatorBot {{\n        driver: \"{}\"\n        allow_tools: [\"filesystem:*\", \"mcp:*\"]\n        deny_tools: [\"treasury:*\"]\n        ~dist {{ latency: LogNormal(1.0, 0.2), pass: Beta(9.5, 0.5), cost: Gamma(5.0, 1.0) }}\n    }}\n\n",
+            driver
+        ));
+        edl.push_str(&format!(
+            "    *machine QualityVerifier {{\n        driver: \"quality-verifier-machine\"\n        allow_tools: [{}]\n        deny_tools: [\"treasury:*\"]\n        ~dist {{ latency: LogNormal(0.5, 0.1), pass: Beta(19.0, 1.0), cost: Gamma(1.0, 0.2) }}\n    }}\n\n",
+            quote_list(&quality_allow)
+        ));
+        edl.push_str(&format!(
+            "    *human PrincipalSteward {{\n        driver: \"human-steward-chief\"\n        allow_tools: [{}]\n        ~dist {{ latency: LogNormal(2.0, 0.4), pass: Beta(19.0, 1.0), cost: Gamma(10.0, 2.0) }}\n    }}\n\n",
+            quote_list(&steward_allow)
+        ));
+
+        edl.push_str(&format!(
+            "    !constitution SolvencyLock {{\n        invariant: $Treasury >= {}\n        audit_sep: *OperatorBot.driver != *QualityVerifier.driver\n    }}\n\n",
+            spec.floor
+        ));
+        edl.push_str(
+            "    !constitution DemandComplianceLock {\n        invariant: $ValidationBudget >= 0\n        audit_sep: *OutreachWriter.driver != *ComplianceGate.driver\n    }\n\n",
+        );
+
+        // Demand loop (#Lead)
+        edl.push_str("    #Lead<DISCOVERED> -> *OutreachWriter\n        spend: $ValidationBudget => 2\n        ok: -> #Lead<DRAFTED>\n        err: ?escalate -> #Lead<SUPPRESSED>\n\n");
+        edl.push_str("    #Lead<DRAFTED> -> *ComplianceGate\n        spend: $ValidationBudget => 1\n        guard: !DemandComplianceLock.invariant\n        ok: -> #Lead<COMPLIANCE_CHECKED>\n        err: ?escalate -> #Lead<SUPPRESSED>\n\n");
+        edl.push_str("    #Lead<COMPLIANCE_CHECKED> -> *ChannelDispatcher\n        spend: $ValidationBudget => 1\n        ok: -> #Lead<SENT>\n        err: ?escalate -> #Lead<FAILED>\n\n");
+
+        // Fulfillment loop (#WorkItem) with 75% $Treasury / 25% $TaxReserve sweep
+        edl.push_str("    #WorkItem<RECEIVED> -> *OperatorBot\n        spend: $Treasury => 15\n        ok: -> #WorkItem<PRODUCED>\n        err: ?escalate -> #WorkItem<ESCALATED>\n\n");
+        edl.push_str("    #WorkItem<PRODUCED> -> *QualityVerifier\n        spend: $Treasury => 5\n        guard: !SolvencyLock.invariant\n        ok: -> #WorkItem<VERIFIED>\n        err: ?escalate -> #WorkItem<ESCALATED>\n\n");
+        edl.push_str(&format!(
+            "    #WorkItem<VERIFIED> -> #WorkItem<COMPLETED>\n        settle: $CustomerCash => $Treasury({})\n        settle: $CustomerCash => $TaxReserve({})\n\n",
+            treasury_settle, tax_settle
+        ));
+        edl.push_str("    #WorkItem<ESCALATED> -> *PrincipalSteward\n        spend: $Treasury => 25\n        ok: -> #WorkItem<VERIFIED>\n        err: ?escalate -> #WorkItem<FAILED>\n\n");
+    } else if let Some(bp) = find_multi_role_blueprint(&spec.preset) {
         let mut verifier_allow = vec!["filesystem:*".to_string(), "mcp:*".to_string()];
         for e in &egress {
             let perm = format!("{}:{}", e.tool, e.action);
@@ -1533,6 +1794,20 @@ impl AgentMcpServer {
                     ]
                 }),
             ),
+            "agent_company_brain_template" => {
+                let ent_name = args
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or("MyEnterprise");
+                Self::ok_tool(
+                    id,
+                    json!({
+                        "path": ".autol/company.md",
+                        "content": company_brain_template(ent_name),
+                    }),
+                )
+            }
             "agent_list_blueprints" => Self::ok_tool(
                 id,
                 json!({
@@ -1840,6 +2115,14 @@ impl AgentMcpServer {
                 "inputSchema": { "type": "object", "properties": {} }
             }),
             json!({
+                "name": "agent_company_brain_template",
+                "description": "Returns the universal .autol/company.md Company Brain template (offer, ICP, pricing, voice, hard bans, validation gate, lessons).",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": { "name": { "type": "string" } }
+                }
+            }),
+            json!({
                 "name": "agent_list_blueprints",
                 "description": "Lists built-in multi-role autonomous company blueprints (support_pod, lead_agency, micro_saas, content_desk) and starter presets.",
                 "inputSchema": { "type": "object", "properties": {} }
@@ -1889,7 +2172,7 @@ impl AgentMcpServer {
                         "name": { "type": "string" },
                         "preset": {
                             "type": "string",
-                            "enum": ["support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", "custom"]
+                            "enum": ["universal_coldstart", "support_pod", "lead_agency", "micro_saas", "content_desk", "saas", "ecommerce", "agency", "custom"]
                         },
                         "currency": { "type": "string" },
                         "initial_capital": { "type": "integer" },
@@ -2076,11 +2359,18 @@ pub fn write_autol_workspace(
     std::fs::create_dir_all(&proof_dir)?;
 
     let edl_path = autol_dir.join("enterprise.edl");
+    let company_brain_path = autol_dir.join("company.md");
     let mcp_upstreams_path = autol_dir.join("mcp_upstreams.json");
     let env_example_path = autol_dir.join(".env.connectors.example");
     let gitignore_path = autol_dir.join(".gitignore");
 
     std::fs::write(&edl_path, &bundle.edl_source)?;
+    if !company_brain_path.exists() {
+        std::fs::write(
+            &company_brain_path,
+            company_brain_template(&bundle.enterprise_name),
+        )?;
+    }
     std::fs::write(&mcp_upstreams_path, &bundle.mcp_upstreams_json)?;
 
     let mut env_body = String::from("# Connector & Upstream Credentials (fill values; never commit real secrets)\n");
@@ -2099,6 +2389,7 @@ pub fn write_autol_workspace(
     Ok(AutolWorkspacePaths {
         autol_dir,
         edl_path,
+        company_brain_path,
         mcp_upstreams_path,
         env_example_path,
         state_dir,
