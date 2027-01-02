@@ -37,3 +37,9 @@ pub enum DesignError {
     #[error("Invalid designer input: {0}")]
     InvalidInput(String),
 }
+
+impl From<DesignError> for String {
+    fn from(e: DesignError) -> Self {
+        e.to_string()
+    }
+}

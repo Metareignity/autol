@@ -316,8 +316,7 @@ impl DesignerCompiler {
         opts: &CompileOptions,
     ) -> Result<(String, WorkflowCanaryReport, VerifiedEnterpriseBundle), DesignError> {
         let (merged_edl, canary, net) =
-            WorkflowEvolutionEngine::evaluate_and_canary_test(current_edl, proposal)
-                .map_err(DesignError::Evolution)?;
+            WorkflowEvolutionEngine::evaluate_and_canary_test(current_edl, proposal)?;
         let merged_ast =
             parse_edl(&merged_edl).map_err(|e| DesignError::Parse(e.to_string()))?;
         let bundle = Self::compile_bundle_from_linked(&merged_edl, &merged_ast, net, opts)?;
@@ -333,8 +332,7 @@ impl DesignerCompiler {
     {
         let current_ast =
             parse_edl(current_edl).map_err(|e| DesignError::Parse(e.to_string()))?;
-        let proposal = WorkflowEvolutionEngine::synthesize_from_intent(req, &current_ast)
-            .map_err(DesignError::Evolution)?;
+        let proposal = WorkflowEvolutionEngine::synthesize_from_intent(req, &current_ast)?;
         let (merged_edl, canary, bundle) =
             Self::evaluate_and_compile_proposal(current_edl, &proposal, opts)?;
         Ok((proposal, merged_edl, canary, bundle))
@@ -349,8 +347,7 @@ impl DesignerCompiler {
     {
         let current_ast =
             parse_edl(current_edl).map_err(|e| DesignError::Parse(e.to_string()))?;
-        let plan = WorkflowEvolutionEngine::compile_organism_request(req, &current_ast)
-            .map_err(DesignError::Evolution)?;
+        let plan = WorkflowEvolutionEngine::compile_organism_request(req, &current_ast)?;
         let (merged_edl, canary, bundle) =
             Self::evaluate_and_compile_proposal(current_edl, &plan.proposal, opts)?;
         Ok((plan, merged_edl, canary, bundle))
@@ -369,8 +366,7 @@ impl DesignerCompiler {
                 current_edl,
                 diag,
                 generator,
-            )
-            .map_err(DesignError::Evolution)?;
+            )?;
         let merged_ast =
             parse_edl(&merged_edl).map_err(|e| DesignError::Parse(e.to_string()))?;
         let bundle = Self::compile_bundle_from_linked(&merged_edl, &merged_ast, net, opts)?;

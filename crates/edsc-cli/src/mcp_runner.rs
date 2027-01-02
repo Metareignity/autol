@@ -146,7 +146,7 @@ pub fn run_mcp_stdio<R: BufRead, W: Write>(
     reader: R,
     writer: W,
 ) -> Result<usize, std::io::Error> {
-    run_jsonrpc_stdio_loop(reader, writer, |bytes| server.handle_request(bytes))
+    run_jsonrpc_stdio_loop(reader, writer, |bytes| server.handle_request(bytes).map_err(|e| e.to_string()))
 }
 
 /// Pure Designer Model Context Protocol (MCP) JSON-RPC 2.0 loop over stdio.
@@ -158,7 +158,7 @@ pub fn run_designer_mcp_stdio<R: BufRead, W: Write>(
     reader: R,
     writer: W,
 ) -> Result<usize, std::io::Error> {
-    run_jsonrpc_stdio_loop(reader, writer, |bytes| server.handle_request(bytes))
+    run_jsonrpc_stdio_loop(reader, writer, |bytes| server.handle_request(bytes).map_err(|e| e.to_string()))
 }
 
 /// Unified Agent Control & Design MCP JSON-RPC 2.0 loop over stdio (`edsc agent-mcp`).
@@ -167,5 +167,5 @@ pub fn run_agent_mcp_stdio<R: BufRead, W: Write>(
     reader: R,
     writer: W,
 ) -> Result<usize, std::io::Error> {
-    run_jsonrpc_stdio_loop(reader, writer, |bytes| server.handle_request(bytes))
+    run_jsonrpc_stdio_loop(reader, writer, |bytes| server.handle_request(bytes).map_err(|e| e.to_string()))
 }

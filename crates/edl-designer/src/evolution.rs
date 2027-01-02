@@ -454,6 +454,14 @@ impl WorkflowEvolutionEngine {
     pub fn compile_organism_request(
         req: &OrganismCapabilityRequest,
         current_ast: &EnterpriseAst,
+    ) -> Result<MorphogenesisPlan, crate::DesignError> {
+        Self::compile_organism_request_inner(req, current_ast)
+            .map_err(crate::DesignError::Evolution)
+    }
+
+    fn compile_organism_request_inner(
+        req: &OrganismCapabilityRequest,
+        current_ast: &EnterpriseAst,
     ) -> Result<MorphogenesisPlan, String> {
         match req {
             OrganismCapabilityRequest::HireHuman {
@@ -1207,10 +1215,12 @@ impl WorkflowEvolutionEngine {
         current_edl: &str,
         diagnosis: &AnomalyDiagnosticInput,
         generator: &dyn PatchSynthesisBackend,
-    ) -> Result<(WorkflowProposalRequest, String, WorkflowCanaryReport, CyberneticPetriNet), String> {
+    ) -> Result<(WorkflowProposalRequest, String, WorkflowCanaryReport, CyberneticPetriNet), crate::DesignError> {
         let current_ast = parse_edl(current_edl)
-            .map_err(|e| format!("Failed to parse current EDL for healing synthesis: {}", e))?;
-        let proposal = generator.synthesize_patch(diagnosis, &current_ast)?;
+            .map_err(|e| crate::DesignError::Parse(format!("Failed to parse current EDL for healing synthesis: {}", e)))?;
+        let proposal = generator
+            .synthesize_patch(diagnosis, &current_ast)
+            .map_err(crate::DesignError::Evolution)?;
         let (merged_edl, canary_report, net) = Self::evaluate_and_canary_test(current_edl, &proposal)?;
         Ok((proposal, merged_edl, canary_report, net))
     }
@@ -1219,8 +1229,10 @@ impl WorkflowEvolutionEngine {
     pub fn synthesize_from_intent(
         req: &WorkflowSynthesizeRequest,
         current_ast: &EnterpriseAst,
-    ) -> Result<WorkflowProposalRequest, String> {
-        Ok(Self::compile_natural_language_intent(req, current_ast)?.proposal)
+    ) -> Result<WorkflowProposalRequest, crate::DesignError> {
+        Self::compile_natural_language_intent(req, current_ast)
+            .map(|p| p.proposal)
+            .map_err(crate::DesignError::Evolution)
     }
 
     /// Grafts the proposal (typed, proven: see [`crate::mutation::graft`]) and runs the digital
@@ -1228,8 +1240,9 @@ impl WorkflowEvolutionEngine {
     pub fn evaluate_and_canary_test(
         current_edl: &str,
         proposal: &WorkflowProposalRequest,
-    ) -> Result<(String, WorkflowCanaryReport, CyberneticPetriNet), String> {
-        let (merged_edl, proven) = Self::graft(current_edl, proposal)?;
+    ) -> Result<(String, WorkflowCanaryReport, CyberneticPetriNet), crate::DesignError> {
+        let (merged_edl, proven) =
+            Self::graft(current_edl, proposal).map_err(crate::DesignError::Evolution)?;
         let net = proven.net;
 
         let sim_res = run_cybernetic_monte_carlo(&net, 100, 30.0);
@@ -1250,10 +1263,10 @@ impl WorkflowEvolutionEngine {
         };
 
         if !canary_report.passed {
-            return Err(format!(
-                "CANARY_REJECTED: Digital Twin simulation solvency dropped below threshold! Observed: {:.2}%, Required: >= 99.90%",
-                canary_report.survival_rate_pct
-            ));
+            return Err(crate::DesignError::CanaryRejected {
+                survival_rate_pct: format!("{:.2}", canary_report.survival_rate_pct),
+                threshold_pct: "99.90".to_string(),
+            });
         }
 
         Ok((merged_edl, canary_report, net))
@@ -1263,8 +1276,10 @@ impl WorkflowEvolutionEngine {
     pub fn merge_proposal_into_edl(
         current_edl: &str,
         proposal: &WorkflowProposalRequest,
-    ) -> Result<String, String> {
-        Self::graft(current_edl, proposal).map(|(edl, _)| edl)
+    ) -> Result<String, crate::DesignError> {
+        Self::graft(current_edl, proposal)
+            .map(|(edl, _)| edl)
+            .map_err(crate::DesignError::Evolution)
     }
 
     fn graft(current_edl: &str, proposal: &WorkflowProposalRequest) -> Result<(String, crate::mutation::Proven), String> {

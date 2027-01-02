@@ -80,9 +80,9 @@ impl DesignerMcpServer {
         ]
     }
 
-    pub fn handle_request(&self, raw_json: &[u8]) -> Result<DesignerJsonRpcResponse, String> {
+    pub fn handle_request(&self, raw_json: &[u8]) -> Result<DesignerJsonRpcResponse, crate::DesignError> {
         let req: DesignerJsonRpcRequest = serde_json::from_slice(raw_json)
-            .map_err(|e| format!("Invalid MCP JSON-RPC payload: {}", e))?;
+            .map_err(|e| crate::DesignError::InvalidInput(format!("Invalid MCP JSON-RPC payload: {}", e)))?;
         let id = req.id.clone().unwrap_or(Value::Null);
 
         match req.method.as_str() {
@@ -110,6 +110,7 @@ impl DesignerMcpServer {
                     .unwrap_or("");
                 let args = req.params.get("arguments").cloned().unwrap_or_else(|| json!({}));
                 self.dispatch_tool(id, tool_name, &args)
+                    .map_err(crate::DesignError::InvalidInput)
             }
             other => Ok(Self::err_response(
                 id,

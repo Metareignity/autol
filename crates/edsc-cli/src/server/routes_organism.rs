@@ -72,7 +72,7 @@ pub(super) fn try_route_organism(
                             "status": "SYNTHESIZED",
                             "proposal": proposal
                         })),
-                        Err(e) => to_json(400, json!({ "error": e })),
+                        Err(e) => to_json(400, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(400, json!({ "error": format!("Invalid JSON: {}", e) })),
@@ -94,7 +94,7 @@ pub(super) fn try_route_organism(
                         })),
                         Err(e) => to_json(400, json!({
                             "valid": false,
-                            "error": e,
+                            "error": e.to_string(),
                         })),
                     }
                 }
@@ -439,7 +439,7 @@ pub(super) fn try_route_organism(
                             match WorkflowEvolutionEngine::merge_proposal_into_edl(&base_edl, &prop)
                             {
                                 Ok(m) => m,
-                                Err(e) => return Some(to_json(400, json!({ "error": e }))),
+                                Err(e) => return Some(to_json(400, json!({ "error": e.to_string() }))),
                             }
                         } else {
                             return Some(to_json(

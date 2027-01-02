@@ -67,7 +67,7 @@ fn request(fragment: Option<&str>) -> OrganismCapabilityRequest {
 fn intent_text_never_decides_structure() {
     let ast = parse_edl(BASE).unwrap();
     let err = WorkflowEvolutionEngine::compile_organism_request(&request(None), &ast).unwrap_err();
-    assert!(err.starts_with("SYNTHESIS_NEEDS_EDL"), "{err}");
+    assert!(err.to_string().contains("SYNTHESIS_NEEDS_EDL"), "{err}");
     let plan = WorkflowEvolutionEngine::compile_organism_request(&request(Some("#Task<CLOSED> -> #Task<OPEN>")), &ast).unwrap();
     assert_eq!(plan.proposal.edl_fragment, "#Task<CLOSED> -> #Task<OPEN>", "the keywords hired nobody");
     assert_eq!(plan.proposal.tier, WorkflowTier::Tier1LocalCraft);

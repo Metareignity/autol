@@ -164,7 +164,7 @@ pub(super) fn try_route_gateway_with_claims(
                 Ok(resp) => to_json(200, json_val(&resp)),
                 Err(err) => to_json(
                     400,
-                    json!({ "jsonrpc": "2.0", "error": { "code": -32700, "message": err } }),
+                    json!({ "jsonrpc": "2.0", "error": { "code": -32700, "message": err.to_string() } }),
                 ),
             }
         }
@@ -180,7 +180,7 @@ pub(super) fn try_route_gateway_with_claims(
                 Ok(resp) => to_json(200, json_val(&resp)),
                 Err(err) => to_json(
                     400,
-                    json!({ "jsonrpc": "2.0", "error": { "code": -32700, "message": err } }),
+                    json!({ "jsonrpc": "2.0", "error": { "code": -32700, "message": err.to_string() } }),
                 ),
             }
         }
