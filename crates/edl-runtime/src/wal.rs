@@ -630,3 +630,55 @@ impl WalJournal {
         }
     }
 }
+
+/// Optional checkpoint JSON and scanned WAL records loaded from disk outside the kernel core.
+#[derive(Debug, Default)]
+pub struct RecoveryInputs {
+    pub checkpoint: Option<crate::migrate::MerkleCheckpoint>,
+    pub wal_records: Vec<WalRecord>,
+}
+
+/// Loads an optional checkpoint and WAL from disk, quarantining and repairing torn tails or
+/// zero-filled regions before returning the validated record stream.
+pub fn load_recovery_inputs(
+    checkpoint_path: Option<&std::path::Path>,
+    wal_path: Option<&std::path::Path>,
+) -> Result<RecoveryInputs, String> {
+    let mut out = RecoveryInputs::default();
+
+    if let Some(cp_p) = checkpoint_path {
+        if cp_p.exists() {
+            let cp_str = std::fs::read_to_string(cp_p)
+                .map_err(|e| format!("Failed to read checkpoint: {}", e))?;
+            let cp: crate::migrate::MerkleCheckpoint = serde_json::from_str(&cp_str)
+                .map_err(|e| format!("Invalid checkpoint JSON: {}", e))?;
+            out.checkpoint = Some(cp);
+        }
+    }
+
+    if let Some(w_p) = wal_path {
+        if w_p.exists() {
+            let bytes = std::fs::read(w_p).map_err(|e| format!("Failed to read WAL: {}", e))?;
+            let scan = scan_wal(&bytes).map_err(|e| e.to_string())?;
+            if scan.needs_rewrite() {
+                // Keep the damaged original for forensics, then rewrite the WAL with only valid
+                // records so later appends never land behind a torn record.
+                let quarantine = quarantine_path(w_p);
+                std::fs::copy(w_p, &quarantine)
+                    .map_err(|e| format!("Failed to quarantine damaged WAL: {}", e))?;
+                WalJournal::rewrite_file(w_p, &scan.valid_lines)
+                    .map_err(|e| format!("Failed to rewrite repaired WAL: {}", e))?;
+                eprintln!(
+                    "[WAL RECOVERY] Repaired WAL: dropped {} zero bytes{}; kept {} records; original kept at {}",
+                    scan.nul_bytes_dropped,
+                    if scan.torn_tail_discarded { ", discarded incomplete final record" } else { "" },
+                    scan.valid_lines.len(),
+                    quarantine.display()
+                );
+            }
+            out.wal_records = scan.records;
+        }
+    }
+
+    Ok(out)
+}

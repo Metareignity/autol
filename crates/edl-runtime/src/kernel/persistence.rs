@@ -4,7 +4,7 @@ use super::{
     capacity_targets_of, constitutional_fingerprint, is_capacity_ledger, LiveCloudKernel,
 };
 use crate::migrate::MerkleCheckpoint;
-use crate::wal::{WalJournal, WalRecord};
+use crate::wal::WalRecord;
 use edl_ir::PlaceKind;
 use edl_linker::CyberneticPetriNet;
 use edl_wasm_guard::WasmConstitutionEngine;
@@ -706,49 +706,21 @@ impl LiveCloudKernel {
         checkpoint_path: Option<&std::path::Path>,
         wal_path: Option<&std::path::Path>,
     ) -> Result<Self, String> {
-        if let Some(cp_p) = checkpoint_path {
-            if cp_p.exists() {
-                let cp_str = std::fs::read_to_string(cp_p)
-                    .map_err(|e| format!("Failed to read checkpoint: {}", e))?;
-                let cp: MerkleCheckpoint = serde_json::from_str(&cp_str)
-                    .map_err(|e| format!("Invalid checkpoint JSON: {}", e))?;
-                self.apply_merkle_checkpoint(&cp)?;
-            }
+        let inputs = crate::wal::load_recovery_inputs(checkpoint_path, wal_path)?;
+        if let Some(cp) = &inputs.checkpoint {
+            self.apply_merkle_checkpoint(cp)?;
         }
 
-        if let Some(w_p) = wal_path {
-            if w_p.exists() {
-                let bytes = std::fs::read(w_p).map_err(|e| format!("Failed to read WAL: {}", e))?;
-                let scan = crate::wal::scan_wal(&bytes).map_err(|e| e.to_string())?;
-                if scan.needs_rewrite() {
-                    // Keep the damaged original for forensics, then rewrite the WAL with only valid
-                    // records so later appends never land behind a torn record.
-                    let quarantine = crate::wal::quarantine_path(w_p);
-                    std::fs::copy(w_p, &quarantine)
-                        .map_err(|e| format!("Failed to quarantine damaged WAL: {}", e))?;
-                    WalJournal::rewrite_file(w_p, &scan.valid_lines)
-                        .map_err(|e| format!("Failed to rewrite repaired WAL: {}", e))?;
-                    eprintln!(
-                        "[WAL RECOVERY] Repaired WAL: dropped {} zero bytes{}; kept {} records; original kept at {}",
-                        scan.nul_bytes_dropped,
-                        if scan.torn_tail_discarded { ", discarded incomplete final record" } else { "" },
-                        scan.valid_lines.len(),
-                        quarantine.display()
-                    );
-                }
+        // Track uncommitted locks to roll them back if severed by crash (Undo phase)
+        let pending_locks = Self::collect_pending_locks(&inputs.wal_records);
+        for record in &inputs.wal_records {
+            self.replay_wal_record(record)?;
+        }
 
-                // Track uncommitted locks to roll them back if severed by crash (Undo phase)
-                let pending_locks = Self::collect_pending_locks(&scan.records);
-                for record in &scan.records {
-                    self.replay_wal_record(record)?;
-                }
-
-                // Crash Recovery Undo: Roll back any in-flight dispatches that never settled before the crash
-                for (_tid, queue) in pending_locks {
-                    for (src_place, spends) in queue {
-                        self.restore_locked_token_and_spends(src_place, &spends);
-                    }
-                }
+        // Crash Recovery Undo: Roll back any in-flight dispatches that never settled before the crash
+        for (_tid, queue) in pending_locks {
+            for (src_place, spends) in queue {
+                self.restore_locked_token_and_spends(src_place, &spends);
             }
         }
 

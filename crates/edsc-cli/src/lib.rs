@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod agent_scaffold;
 pub mod ai_act;
 pub mod bootstrap;
@@ -59,3 +61,13 @@ pub use steward::{
     StewardSignaturePayload,
 };
 pub use telemetry_export::{generate_grafana_dashboard, generate_k8s_manifest_bundle};
+
+/// Acquires a read guard, recovering from a poisoned lock instead of panicking.
+pub fn read_lock<T>(lock: &std::sync::RwLock<T>) -> std::sync::RwLockReadGuard<'_, T> {
+    lock.read().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Acquires a write guard, recovering from a poisoned lock instead of panicking.
+pub fn write_lock<T>(lock: &std::sync::RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {
+    lock.write().unwrap_or_else(|e| e.into_inner())
+}

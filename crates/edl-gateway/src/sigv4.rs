@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
 use crate::membrane::hex_encode;
+use edl_linker::sha256_hex;
 use hmac::{Hmac, Mac};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use thiserror::Error;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -59,12 +60,6 @@ pub fn format_amz_timestamps(epoch_sec: u64) -> (String, String) {
     let date = format!("{:04}{:02}{:02}", year, month, day);
     let ts = format!("{}T{:02}{:02}{:02}Z", date, hour, minute, second);
     (date, ts)
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut h = Sha256::new();
-    h.update(bytes);
-    hex_encode(&h.finalize())
 }
 
 fn hmac_sha256_raw(key: &[u8], data: &[u8]) -> Result<Vec<u8>, SigV4Error> {

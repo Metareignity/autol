@@ -9,8 +9,6 @@ use edl_ir::{PlaceId, PlaceKind, TransitionTargetKind};
 use std::collections::HashSet;
 
 impl LiveCloudKernel {
-    /// Injects discrete task or entity tokens directly into a queue place.
-    /// Logged to WAL and fully recoverable.
     /// Entity states that no transition consumes from: the tokens they hold are finished work.
     pub fn terminal_places(&self) -> Vec<PlaceId> {
         let consumed: std::collections::HashSet<u32> =

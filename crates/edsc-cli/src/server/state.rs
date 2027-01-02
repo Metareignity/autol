@@ -1150,7 +1150,6 @@ pub fn start_production_server(
     })
 }
 
-#[allow(dead_code)]
 pub fn handle_request(
     method: &str,
     path: &str,
@@ -1161,7 +1160,6 @@ pub fn handle_request(
     handle_request_with_headers(method, path, &headers, body_bytes, kernel)
 }
 
-#[allow(dead_code)]
 pub fn handle_request_with_headers(
     method: &str,
     path: &str,
@@ -1266,13 +1264,7 @@ pub(super) fn require_strict_jwt(
     })
 }
 
-pub(super) fn read_lock<T>(lock: &RwLock<T>) -> std::sync::RwLockReadGuard<'_, T> {
-    lock.read().unwrap_or_else(|e| e.into_inner())
-}
-
-pub(super) fn write_lock<T>(lock: &RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {
-    lock.write().unwrap_or_else(|e| e.into_inner())
-}
+pub(super) use crate::{read_lock, write_lock};
 
 pub(super) fn json_vec<T: Serialize>(val: &T) -> Vec<u8> {
     serde_json::to_vec(val)

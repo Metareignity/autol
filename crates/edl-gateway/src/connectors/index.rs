@@ -25,17 +25,26 @@ fn fnv1a_64(bytes: &[u8]) -> u64 {
 }
 
 fn read_u16_le(slice: &[u8], off: usize) -> u16 {
-    let arr: [u8; 2] = slice[off..off + 2].try_into().unwrap_or([0; 2]);
+    let arr: [u8; 2] = slice
+        .get(off..off + 2)
+        .and_then(|s| s.try_into().ok())
+        .unwrap_or([0; 2]);
     u16::from_le_bytes(arr)
 }
 
 fn read_u32_le(slice: &[u8], off: usize) -> u32 {
-    let arr: [u8; 4] = slice[off..off + 4].try_into().unwrap_or([0; 4]);
+    let arr: [u8; 4] = slice
+        .get(off..off + 4)
+        .and_then(|s| s.try_into().ok())
+        .unwrap_or([0; 4]);
     u32::from_le_bytes(arr)
 }
 
 fn read_u64_le(slice: &[u8], off: usize) -> u64 {
-    let arr: [u8; 8] = slice[off..off + 8].try_into().unwrap_or([0; 8]);
+    let arr: [u8; 8] = slice
+        .get(off..off + 8)
+        .and_then(|s| s.try_into().ok())
+        .unwrap_or([0; 8]);
     u64::from_le_bytes(arr)
 }
 

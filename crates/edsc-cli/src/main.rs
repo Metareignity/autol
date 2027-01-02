@@ -13,7 +13,6 @@ use edl_parser::parse_edl;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::RwLock;
 
 pub(crate) static RUNNING: AtomicBool = AtomicBool::new(true);
 
@@ -715,13 +714,7 @@ pub(crate) fn print_json<T: serde::Serialize>(val: &T) {
     }
 }
 
-pub(crate) fn read_lock<T>(lock: &RwLock<T>) -> std::sync::RwLockReadGuard<'_, T> {
-    lock.read().unwrap_or_else(|e| e.into_inner())
-}
-
-pub(crate) fn write_lock<T>(lock: &RwLock<T>) -> std::sync::RwLockWriteGuard<'_, T> {
-    lock.write().unwrap_or_else(|e| e.into_inner())
-}
+pub(crate) use edsc_cli::{read_lock, write_lock};
 
 fn main() {
     // The command tree and its handlers outgrow the 1 MB main-thread stack Windows gives debug
