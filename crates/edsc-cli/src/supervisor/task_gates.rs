@@ -48,7 +48,11 @@ pub fn scope_allows(scope: &[String], path: &str) -> bool {
 }
 
 /// Files changed in `ws` relative to its recorded base (committed, staged, unstaged, untracked).
-pub fn changed_files(ws: &Path) -> Result<Vec<String>, String> {
+pub fn changed_files(ws: &Path) -> Result<Vec<String>, crate::CliError> {
+    changed_files_inner(ws).map_err(crate::CliError::TaskGate)
+}
+
+fn changed_files_inner(ws: &Path) -> Result<Vec<String>, String> {
     let meta = std::fs::read_to_string(ws.join(WORKTREE_META))
         .map_err(|e| format!("worktree metadata unreadable: {e}"))?;
     let base = serde_json::from_str::<serde_json::Value>(&meta)
@@ -187,10 +191,14 @@ fn run_gate(gate: &str, ws: &Path, changed: &[String], in_worktree: bool) -> Res
 }
 
 /// Enforces scope and verify gates for one finished task. `Err` names every violation.
-pub fn enforce(ws: &Path, scope: &[String], verify: &[String]) -> Result<(), String> {
+pub fn enforce(ws: &Path, scope: &[String], verify: &[String]) -> Result<(), crate::CliError> {
+    enforce_inner(ws, scope, verify).map_err(crate::CliError::TaskGate)
+}
+
+fn enforce_inner(ws: &Path, scope: &[String], verify: &[String]) -> Result<(), String> {
     // Scope applies to repository work; actors without a worktree change no tracked files.
     let in_worktree = ws.join(WORKTREE_META).exists();
-    let changed = if in_worktree { changed_files(ws)? } else { Vec::new() };
+    let changed = if in_worktree { changed_files_inner(ws)? } else { Vec::new() };
     let mut errors = Vec::new();
     if in_worktree && !scope.is_empty() {
         let out: Vec<&String> = changed.iter().filter(|f| !scope_allows(scope, f)).collect();

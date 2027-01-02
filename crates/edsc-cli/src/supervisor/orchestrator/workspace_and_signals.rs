@@ -152,7 +152,11 @@ impl AutonomousRuntimeSupervisor {
         Ok(root)
     }
 
-    pub fn process_captured_anomalies(&self) -> Result<(usize, usize), String> {
+    pub fn process_captured_anomalies(&self) -> Result<(usize, usize), crate::CliError> {
+        self.process_captured_anomalies_inner().map_err(crate::CliError::Supervisor)
+    }
+
+    fn process_captured_anomalies_inner(&self) -> Result<(usize, usize), String> {
         let captured: Vec<_> = self
             .gateway
             .anomaly_resolver

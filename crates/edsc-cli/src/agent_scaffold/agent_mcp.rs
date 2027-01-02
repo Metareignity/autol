@@ -61,7 +61,12 @@ impl AgentMcpServer {
         self
     }
 
-    pub fn handle_request(&self, raw_json: &[u8]) -> Result<JsonRpcResponse, String> {
+    pub fn handle_request(&self, raw_json: &[u8]) -> Result<JsonRpcResponse, super::AgentScaffoldError> {
+        self.handle_request_inner(raw_json)
+            .map_err(super::AgentScaffoldError::InvalidInput)
+    }
+
+    fn handle_request_inner(&self, raw_json: &[u8]) -> Result<JsonRpcResponse, String> {
         let req: DesignerJsonRpcRequest = serde_json::from_slice(raw_json)
             .map_err(|e| format!("Invalid MCP JSON-RPC payload: {}", e))?;
         let id = req.id.clone().unwrap_or(Value::Null);

@@ -186,7 +186,7 @@ fn load_or_create_founder_key(
 ) -> Result<(SigningKey, VerifyingKey, bool), BootstrapError> {
     if !force_overwrite && key_path.exists() {
         let raw = fs::read_to_string(key_path)?;
-        let sk = parse_signing_key(raw.trim()).map_err(BootstrapError::Auth)?;
+        let sk = parse_signing_key(raw.trim()).map_err(|e| BootstrapError::Auth(e.to_string()))?;
         let vk = sk.verifying_key();
         fs::write(pub_path, format!("{}\n", hex_encode(&vk.to_bytes())))?;
         return Ok((sk, vk, true));

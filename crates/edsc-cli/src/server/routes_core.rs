@@ -160,7 +160,7 @@ pub(super) fn try_route_core(
                     json!({
                         "authenticated": false,
                         "error": "UNAUTHORIZED",
-                        "message": err_msg
+                        "message": err_msg.to_string()
                     }),
                 ),
             }

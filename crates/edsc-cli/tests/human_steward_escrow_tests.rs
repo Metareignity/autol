@@ -48,7 +48,7 @@ fn test_steward_sign_tampered_payload_rejected() {
     payload.card.proposed_spend_usd = 9999999;
     let res = verify_decision_signature(&payload);
     assert!(res.is_err());
-    assert!(res.unwrap_err().contains("verification failed"));
+    assert!(res.unwrap_err().to_string().contains("verification failed"));
 }
 
 #[test]

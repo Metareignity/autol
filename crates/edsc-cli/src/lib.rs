@@ -4,6 +4,7 @@ pub mod agent_scaffold;
 pub mod ai_act;
 pub mod bootstrap;
 pub mod daemon_ctl;
+pub mod error;
 pub mod feature_spec;
 pub mod host_audit;
 pub mod http_client;
@@ -39,6 +40,7 @@ pub use daemon_ctl::{
     DaemonMetadata, DaemonStartOptions, DaemonStatusReport, DAEMON_LOG_FILENAME,
     DAEMON_META_FILENAME,
 };
+pub use error::CliError;
 pub use ide_connect::{
     connect_ide_targets, IdeConnectEntryReport, IdeConnectError, IdeConnectReport, IdeTarget,
 };

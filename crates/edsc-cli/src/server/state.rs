@@ -45,8 +45,8 @@ fn empty_jwks() -> &'static RwLock<JwksKeySet> {
 pub fn extract_and_validate_jwt_with_state(
     headers: &HashMap<String, String>,
     state: &ServerRuntimeState,
-) -> Result<OidcClaims, String> {
-    extract_and_validate_jwt_from_jwks(headers, state.active_jwks())
+) -> Result<OidcClaims, crate::CliError> {
+    extract_and_validate_jwt_from_jwks(headers, state.active_jwks()).map_err(crate::CliError::Auth)
 }
 
 pub(super) fn extract_and_validate_jwt_from_jwks(
@@ -1226,7 +1226,7 @@ pub(super) fn authorize_topology_mutation(
         return Ok(());
     }
     let claims = extract_and_validate_jwt_with_state(headers, state)
-        .map_err(|e| (401, json!({ "error": "UNAUTHORIZED", "message": e })))?;
+        .map_err(|e| (401, json!({ "error": "UNAUTHORIZED", "message": e.to_string() })))?;
     edl_auth::RbacGuard::validate_topology_mutation(&claims).map_err(|e| {
         (
             403,
@@ -1259,7 +1259,7 @@ pub(super) fn require_strict_jwt(
         (
             401,
             "application/json".to_string(),
-            json_vec(&json!({ "error": "UNAUTHORIZED", "message": e })),
+            json_vec(&json!({ "error": "UNAUTHORIZED", "message": e.to_string() })),
         )
     })
 }

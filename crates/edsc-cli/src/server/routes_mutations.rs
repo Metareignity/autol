@@ -303,7 +303,7 @@ pub(super) fn try_route_mutations_and_grpc(
                                     401,
                                     json!({
                                         "error": "UNAUTHORIZED",
-                                        "message": e
+                                        "message": e.to_string()
                                     }),
                                 ));
                             }

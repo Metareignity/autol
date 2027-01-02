@@ -165,6 +165,15 @@ pub fn recover_boot_design(
     file: &std::path::Path,
     saved: &str,
     data_dir: &std::path::Path,
+) -> Result<String, crate::CliError> {
+    recover_boot_design_inner(cfg, file, saved, data_dir).map_err(crate::CliError::DesignSync)
+}
+
+fn recover_boot_design_inner(
+    cfg: &DesignSyncConfig,
+    file: &std::path::Path,
+    saved: &str,
+    data_dir: &std::path::Path,
 ) -> Result<String, String> {
     let token = std::env::var("GITEA_ACCESS_TOKEN").ok().filter(|t| !t.trim().is_empty());
     let auth = token.map(|t| format!("Authorization: token {t}"));
@@ -196,7 +205,11 @@ pub fn http_get(url: &str, auth_header: Option<&str>) -> Option<String> {
 /// is accepted only if it verifies and links, and its places and transitions are exactly the
 /// saved design's (same names, same order), so the journal and checkpoint replay onto it. It may
 /// differ only in declarations (policy, roles, ends, routes, outputs, skills).
-pub fn boot_recovery(saved: &str, candidate: &str) -> Result<(), String> {
+pub fn boot_recovery(saved: &str, candidate: &str) -> Result<(), crate::CliError> {
+    boot_recovery_inner(saved, candidate).map_err(crate::CliError::DesignSync)
+}
+
+fn boot_recovery_inner(saved: &str, candidate: &str) -> Result<(), String> {
     let cand_ast = edl_parser::parse_edl(candidate).map_err(|e| format!("design repo commit does not parse: {e}"))?;
     edl_checker::check_ast(&cand_ast).map_err(|errs| {
         format!(

@@ -534,7 +534,12 @@ impl ProductionDriverBackend {
         Some(cfg)
     }
 
-    pub fn resolve_sandboxed_workspace_file(workspace: &Path, rel: &str) -> Result<PathBuf, String> {
+    pub fn resolve_sandboxed_workspace_file(workspace: &Path, rel: &str) -> Result<PathBuf, crate::CliError> {
+        Self::resolve_sandboxed_workspace_file_inner(workspace, rel)
+            .map_err(crate::CliError::WorkspaceTool)
+    }
+
+    fn resolve_sandboxed_workspace_file_inner(workspace: &Path, rel: &str) -> Result<PathBuf, String> {
         let trimmed = rel.trim();
         if trimmed.is_empty() {
             return Err("EMPTY_PATH: Relative workspace path cannot be empty".to_string());
@@ -603,6 +608,15 @@ impl ProductionDriverBackend {
     }
 
     pub fn execute_sandboxed_workspace_tool(
+        workspace: &Path,
+        call: &Value,
+        _actor_name: &str,
+    ) -> Result<Value, crate::CliError> {
+        Self::execute_sandboxed_workspace_tool_inner(workspace, call, _actor_name)
+            .map_err(crate::CliError::WorkspaceTool)
+    }
+
+    fn execute_sandboxed_workspace_tool_inner(
         workspace: &Path,
         call: &Value,
         _actor_name: &str,

@@ -289,7 +289,7 @@ impl AutonomousRuntimeSupervisor {
             {
                 effective_passed = false;
                 effective_payload["error"] = json!("TASK_GATE_VIOLATION");
-                effective_payload["gate_violation"] = json!(violation);
+                effective_payload["gate_violation"] = json!(violation.to_string());
                 notes = format!("{notes} | TASK_GATE_VIOLATION: {violation}");
             }
         }
@@ -744,7 +744,11 @@ impl AutonomousRuntimeSupervisor {
     /// Non-blocking supervisory step used by the live cloud daemon: commits any previously
     /// finished async agent leases, dispatches new claims onto the shared Tokio worker pool
     /// up to `EDSC_MAX_PARALLEL_AGENTS`, and returns immediately without stalling on slow agents.
-    pub fn tick_async_step(&self, max_tasks: usize) -> Result<SupervisorTickReport, String> {
+    pub fn tick_async_step(&self, max_tasks: usize) -> Result<SupervisorTickReport, crate::CliError> {
+        self.tick_async_step_inner(max_tasks).map_err(crate::CliError::Supervisor)
+    }
+
+    fn tick_async_step_inner(&self, max_tasks: usize) -> Result<SupervisorTickReport, String> {
         if !self.is_cluster_leader() {
             return Ok(SupervisorTickReport::default());
         }
@@ -792,7 +796,11 @@ impl AutonomousRuntimeSupervisor {
 
     /// Marks the supervisor as draining (halting new claims) and waits up to `max_wait` for
     /// in-flight async agent tasks to complete and commit cleanly before checkpointing.
-    pub fn drain_in_flight(&self, max_wait: Duration) -> Result<SupervisorTickReport, String> {
+    pub fn drain_in_flight(&self, max_wait: Duration) -> Result<SupervisorTickReport, crate::CliError> {
+        self.drain_in_flight_inner(max_wait).map_err(crate::CliError::Supervisor)
+    }
+
+    fn drain_in_flight_inner(&self, max_wait: Duration) -> Result<SupervisorTickReport, String> {
         self.mark_draining();
         let deadline = std::time::Instant::now() + max_wait;
         let mut report = SupervisorTickReport::default();
@@ -821,7 +829,11 @@ impl AutonomousRuntimeSupervisor {
     /// 3) Heal captured unknown anomalies via formal synthesis + canary + optional hot-swap
     /// 4) Drain transactional outbox over SSRF-pinned transport
     /// 5) Run closed-loop controllers + operational burn
-    pub fn tick_once(&self, max_tasks: usize) -> Result<SupervisorTickReport, String> {
+    pub fn tick_once(&self, max_tasks: usize) -> Result<SupervisorTickReport, crate::CliError> {
+        self.tick_once_inner(max_tasks).map_err(crate::CliError::Supervisor)
+    }
+
+    fn tick_once_inner(&self, max_tasks: usize) -> Result<SupervisorTickReport, String> {
         if !self.is_cluster_leader() {
             return Ok(SupervisorTickReport::default());
         }

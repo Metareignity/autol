@@ -98,6 +98,18 @@ pub async fn request_text_async(
     headers: &[(String, String)],
     body: Option<Vec<u8>>,
     timeout: Duration,
+) -> Result<(u16, String), crate::CliError> {
+    request_text_async_inner(method, url, headers, body, timeout)
+        .await
+        .map_err(crate::CliError::Http)
+}
+
+async fn request_text_async_inner(
+    method: Method,
+    url: &str,
+    headers: &[(String, String)],
+    body: Option<Vec<u8>>,
+    timeout: Duration,
 ) -> Result<(u16, String), String> {
     let mut header_map = HeaderMap::new();
     for (k, v) in headers {
@@ -162,7 +174,7 @@ pub fn request_text(
     headers: &[(String, String)],
     body: Option<Vec<u8>>,
     timeout: Duration,
-) -> Result<(u16, String), String> {
+) -> Result<(u16, String), crate::CliError> {
     block_on(request_text_async(method, url, headers, body, timeout))
 }
 
@@ -185,7 +197,7 @@ impl PooledLlmTransport {
         let (status, body) =
             request_text_async(Method::POST, &target_url, &headers, Some(payload.into_bytes()), timeout)
                 .await
-                .map_err(DriverError::HttpExecutionFailed)?;
+                .map_err(|e| DriverError::HttpExecutionFailed(e.to_string()))?;
         let duration_ms = start.elapsed().as_millis() as u64;
         if status >= 400 {
             return Err(DriverError::HttpExecutionFailed(format!(
@@ -231,7 +243,7 @@ impl PooledDecisionTransport {
             timeout,
         )
         .await
-        .map_err(DriverError::DecisionTransportError)?;
+        .map_err(|e| DriverError::DecisionTransportError(e.to_string()))?;
         let duration_ms = start.elapsed().as_millis() as u64;
         if !(200..300).contains(&status) {
             return Err(DriverError::DecisionTransportError(format!(
@@ -273,6 +285,19 @@ impl DnsPinnedReqwestTransport {
     }
 
     pub async fn execute_async(
+        &self,
+        endpoint: &str,
+        method: &str,
+        headers: &[(String, String)],
+        body: &[u8],
+        timeout_ms: u64,
+    ) -> Result<OutboxHttpResponse, crate::CliError> {
+        self.execute_async_inner(endpoint, method, headers, body, timeout_ms)
+            .await
+            .map_err(crate::CliError::Http)
+    }
+
+    async fn execute_async_inner(
         &self,
         endpoint: &str,
         method: &str,
@@ -340,6 +365,7 @@ impl EgressHttpTransport for DnsPinnedReqwestTransport {
         timeout_ms: u64,
     ) -> Result<OutboxHttpResponse, String> {
         block_on(self.execute_async(endpoint, method, headers, body, timeout_ms))
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -529,7 +555,7 @@ impl crate::worm_mirror::S3PutTransport for ReqwestS3PutTransport {
             Some(body.to_vec()),
             Duration::from_secs(30),
         ))
-        .map_err(crate::worm_mirror::WormMirrorError::Upload)?;
+        .map_err(|e| crate::worm_mirror::WormMirrorError::Upload(e.to_string()))?;
         Ok(status)
     }
 }

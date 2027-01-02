@@ -146,7 +146,11 @@ pub fn generate(cfg: &PaymentSimConfig, secret: &str) -> (Vec<SimulatedWebhook>,
 
 /// Delivers one webhook to `http://host:port/gateway/v1/ingress/stripe` and returns the HTTP
 /// status code. Plain HTTP only: the simulator targets a local or private gateway.
-pub fn deliver(base_url: &str, webhook: &SimulatedWebhook) -> Result<u16, String> {
+pub fn deliver(base_url: &str, webhook: &SimulatedWebhook) -> Result<u16, crate::CliError> {
+    deliver_inner(base_url, webhook).map_err(crate::CliError::PaymentSim)
+}
+
+fn deliver_inner(base_url: &str, webhook: &SimulatedWebhook) -> Result<u16, String> {
     let authority = base_url
         .strip_prefix("http://")
         .ok_or_else(|| "gateway URL must start with http:// (the simulator does not speak TLS)".to_string())?

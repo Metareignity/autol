@@ -301,7 +301,7 @@ pub(crate) fn handle_runtime_cmd(cmd: Commands) -> Option<Commands> {
                 let _ = fs::create_dir_all(&root_data_dir);
                 let recovered = edsc_cli::supervisor::design_sync::DesignSyncConfig::from_env()
                     .ok_or_else(|| "design sync is not configured (EDSC_DESIGN_SYNC, EDSC_GITEA_DESIGN_REPO_URL)".to_string())
-                    .and_then(|cfg| edsc_cli::supervisor::design_sync::recover_boot_design(&cfg, &file, &raw_source, &root_data_dir));
+                    .and_then(|cfg| edsc_cli::supervisor::design_sync::recover_boot_design(&cfg, &file, &raw_source, &root_data_dir).map_err(|e| e.to_string()));
                 match recovered {
                     Ok(sha) => {
                         println!(

@@ -13,7 +13,11 @@ pub fn hex_encode(bytes: &[u8]) -> String {
 }
 
 /// Hexadecimal string decoder.
-pub fn hex_decode(hex_str: &str) -> Result<Vec<u8>, String> {
+pub fn hex_decode(hex_str: &str) -> Result<Vec<u8>, crate::CliError> {
+    hex_decode_inner(hex_str).map_err(crate::CliError::Steward)
+}
+
+fn hex_decode_inner(hex_str: &str) -> Result<Vec<u8>, String> {
     let clean = hex_str.trim().trim_start_matches("0x");
     if !clean.len().is_multiple_of(2) {
         return Err(format!("Invalid hex length: {}", clean.len()));
@@ -28,11 +32,15 @@ pub fn hex_decode(hex_str: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Parses an Ed25519 signing key from a raw 32-byte string or 64-character hex string (with optional 0x prefix).
-pub fn parse_signing_key(key_input: &str) -> Result<SigningKey, String> {
+pub fn parse_signing_key(key_input: &str) -> Result<SigningKey, crate::CliError> {
+    parse_signing_key_inner(key_input).map_err(crate::CliError::Steward)
+}
+
+fn parse_signing_key_inner(key_input: &str) -> Result<SigningKey, String> {
     let trimmed = key_input.trim();
     let hex_candidate = trimmed.trim_start_matches("0x").trim_start_matches("0X");
     let bytes = if hex_candidate.len() == 64 {
-        hex_decode(hex_candidate)?
+        hex_decode_inner(hex_candidate)?
     } else {
         trimmed.as_bytes().to_vec()
     };
@@ -80,8 +88,12 @@ pub fn sign_decision_card(
 }
 
 /// Verifies a signed steward decision payload against its declared public key and card data.
-pub fn verify_decision_signature(payload: &StewardSignaturePayload) -> Result<bool, String> {
-    let pubkey_bytes = hex_decode(&payload.signer_public_key_hex)?;
+pub fn verify_decision_signature(payload: &StewardSignaturePayload) -> Result<bool, crate::CliError> {
+    verify_decision_signature_inner(payload).map_err(crate::CliError::Steward)
+}
+
+fn verify_decision_signature_inner(payload: &StewardSignaturePayload) -> Result<bool, String> {
+    let pubkey_bytes = hex_decode_inner(&payload.signer_public_key_hex)?;
     if pubkey_bytes.len() != 32 {
         return Err(format!(
             "Invalid public key length: expected 32 bytes, got {}",
@@ -94,7 +106,7 @@ pub fn verify_decision_signature(payload: &StewardSignaturePayload) -> Result<bo
     let verifying_key = VerifyingKey::from_bytes(&pk_arr)
         .map_err(|e| format!("Invalid Ed25519 verifying key: {}", e))?;
 
-    let sig_bytes = hex_decode(&payload.signature_hex)?;
+    let sig_bytes = hex_decode_inner(&payload.signature_hex)?;
     if sig_bytes.len() != 64 {
         return Err(format!(
             "Invalid signature length: expected 64 bytes, got {}",

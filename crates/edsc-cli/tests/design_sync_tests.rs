@@ -168,10 +168,10 @@ fn boot_recovery_accepts_only_declaration_changes() {
     let declared = OLD_RULES.replace("[NEW -> DONE]", "[NEW -> DONE] end: [DONE]");
     assert_eq!(boot_recovery(OLD_RULES, &declared), Ok(()));
     let new_state = declared.replace("[NEW -> DONE] end: [DONE]", "[NEW -> DONE -> LOST] end: [DONE, LOST]");
-    assert!(boot_recovery(OLD_RULES, &new_state).unwrap_err().contains("places"));
+    assert!(boot_recovery(OLD_RULES, &new_state).unwrap_err().to_string().contains("places"));
     let new_work = declared.replace("    #Ticket<NEW> -> #Ticket<DONE>", "    #Ticket<NEW> -> #Ticket<DONE>\n    #Ticket<DONE> -> #Ticket<NEW>").replace(" end: [DONE]", "");
     assert!(boot_recovery(OLD_RULES, &new_work).is_err(), "changed transitions (or a loop) never boot");
-    assert!(boot_recovery(OLD_RULES, OLD_RULES).unwrap_err().contains("verify"), "an unfixed design never boots");
+    assert!(boot_recovery(OLD_RULES, OLD_RULES).unwrap_err().to_string().contains("verify"), "an unfixed design never boots");
 }
 
 #[test]

@@ -75,7 +75,7 @@ pub fn handle_request_with_state(
                                     "error": "NOT_LEADER",
                                     "message": "Leader write-forwarding failed; retry against the elected leader.",
                                     "leader_id": leader_id,
-                                    "proxy_error": err,
+                                    "proxy_error": err.to_string(),
                                     "raft_status": snap,
                                 })),
                             );

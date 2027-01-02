@@ -29,6 +29,16 @@ pub fn recover_or_init_kernel(
     data_dir: &Path,
     wasm_guard: Option<WasmConstitutionEngine>,
     strict_steward_mode: bool,
+) -> Result<LiveCloudKernel, crate::CliError> {
+    recover_or_init_kernel_inner(net, data_dir, wasm_guard, strict_steward_mode)
+        .map_err(crate::CliError::Mcp)
+}
+
+fn recover_or_init_kernel_inner(
+    net: CyberneticPetriNet,
+    data_dir: &Path,
+    wasm_guard: Option<WasmConstitutionEngine>,
+    strict_steward_mode: bool,
 ) -> Result<LiveCloudKernel, String> {
     std::fs::create_dir_all(data_dir)
         .map_err(|e| format!("Failed creating data directory {}: {}", data_dir.display(), e))?;
@@ -54,6 +64,16 @@ pub fn build_designer_mcp_server(
     file: Option<&Path>,
     sign_key: Option<&Path>,
     key_id: String,
+) -> Result<DesignerMcpServer, crate::CliError> {
+    build_designer_mcp_server_inner(name, file, sign_key, key_id)
+        .map_err(crate::CliError::Mcp)
+}
+
+fn build_designer_mcp_server_inner(
+    name: &str,
+    file: Option<&Path>,
+    sign_key: Option<&Path>,
+    key_id: String,
 ) -> Result<DesignerMcpServer, String> {
     let mut server = DesignerMcpServer::new(name);
     if let Some(path) = file {
@@ -74,6 +94,12 @@ pub fn build_designer_mcp_server(
 /// Shared MCP multiplexer bootstrap used by both `edsc mcp` (stdio) and `edsc daemon` (HTTP).
 /// Loads optional `mcp_upstreams.json` servers and attaches the on-disk connector catalog lazily.
 pub fn build_mcp_multiplexer(
+    upstreams_path: Option<&Path>,
+) -> Result<(McpMultiplexer, Vec<String>, usize), crate::CliError> {
+    build_mcp_multiplexer_inner(upstreams_path).map_err(crate::CliError::Mcp)
+}
+
+fn build_mcp_multiplexer_inner(
     upstreams_path: Option<&Path>,
 ) -> Result<(McpMultiplexer, Vec<String>, usize), String> {
     let mut warnings = Vec::new();
