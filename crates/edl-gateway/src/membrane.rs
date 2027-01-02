@@ -1,19 +1,12 @@
 use edl_drivers::Untrusted;
 use serde_json::Value;
-use sha2::Sha256;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// HMAC-SHA256 (RFC 2104) via the RustCrypto `hmac` crate.
-pub fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
-    let mut mac = <hmac::Hmac<Sha256> as hmac::Mac>::new_from_slice(key)
-        .unwrap_or_else(|_| unreachable!("HMAC accepts keys of any length"));
-    hmac::Mac::update(&mut mac, message);
-    hmac::Mac::finalize(mac).into_bytes().into()
-}
+pub use edl_crypto::{hex_encode, hmac_sha256};
 
 /// Constant-time hex HMAC verification
 pub fn verify_hmac_hex(key: &[u8], message: &[u8], expected_hex: &str) -> bool {
@@ -54,12 +47,8 @@ pub fn verify_webhook_timestamp_window(
     Ok(())
 }
 
-pub fn hex_encode(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{:02x}", b)).collect()
-}
-
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    subtle::ConstantTimeEq::ct_eq(a, b).into()
+    edl_crypto::constant_time_eq(a, b)
 }
 
 /// Idempotency deduplication membrane to prevent webhook replay attacks.

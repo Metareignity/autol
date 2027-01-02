@@ -13,6 +13,7 @@ subtle = { workspace = true }
 ed25519-dalek = { workspace = true }
 edl-ast = { path = "../edl-ast" }
 edl-compliance = { path = "../edl-compliance" }
+edl-crypto = { path = "../edl-crypto" }
 edl-drivers = { path = "../edl-drivers" }
 edl-kms = { path = "../edl-kms" }
 edl-linker = { path = "../edl-linker" }

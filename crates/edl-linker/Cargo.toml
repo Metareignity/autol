@@ -6,6 +6,7 @@ license = "FSL-1.1-Apache-2.0"
 
 [dependencies]
 edl-ast = { path = "../edl-ast" }
+edl-crypto = { path = "../edl-crypto" }
 edl-ir = { path = "../edl-ir" }
 ed25519-dalek = { workspace = true }
 serde = { workspace = true }

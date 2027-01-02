@@ -1,9 +1,6 @@
 use crate::error::KmsError;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
-use hmac::{Hmac, Mac};
-use sha2::Sha256;
-use subtle::ConstantTimeEq;
 
 /// ChaCha20-Poly1305 AEAD (RFC 8439) backed by the audited RustCrypto implementation.
 #[derive(Debug, Clone, Copy, Default)]
@@ -55,15 +52,4 @@ impl EnvelopeCipher {
     }
 }
 
-/// HMAC-SHA256 (RFC 2104) via the RustCrypto `hmac` crate.
-pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key)
-        .unwrap_or_else(|_| unreachable!("HMAC accepts keys of any length"));
-    mac.update(data);
-    mac.finalize().into_bytes().into()
-}
-
-/// Constant-time equality for 32-byte digests.
-pub fn constant_time_eq(a: &[u8; 32], b: &[u8; 32]) -> bool {
-    a.ct_eq(b).into()
-}
+pub use edl_crypto::{constant_time_eq_32 as constant_time_eq, hmac_sha256};

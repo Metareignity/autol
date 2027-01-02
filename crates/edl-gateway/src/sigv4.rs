@@ -1,12 +1,8 @@
 #![forbid(unsafe_code)]
 
 use crate::membrane::hex_encode;
-use edl_linker::sha256_hex;
-use hmac::{Hmac, Mac};
-use sha2::Sha256;
+use edl_crypto::{hmac_sha256, sha256_hex};
 use thiserror::Error;
-
-type HmacSha256 = Hmac<Sha256>;
 
 #[derive(Debug, Error)]
 pub enum SigV4Error {
@@ -63,10 +59,7 @@ pub fn format_amz_timestamps(epoch_sec: u64) -> (String, String) {
 }
 
 fn hmac_sha256_raw(key: &[u8], data: &[u8]) -> Result<Vec<u8>, SigV4Error> {
-    let mut mac = HmacSha256::new_from_slice(key)
-        .map_err(|_| SigV4Error::MissingCredentials("Invalid HMAC key length".to_string()))?;
-    mac.update(data);
-    Ok(mac.finalize().into_bytes().to_vec())
+    Ok(hmac_sha256(key, data).to_vec())
 }
 
 fn aws_uri_encode(input: &str, encode_slash: bool) -> String {

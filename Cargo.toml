@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/edl-ast",
     "crates/edl-parser",
+    "crates/edl-crypto",
     "crates/edl-checker",
     "crates/edl-ir",
     "crates/edl-linker",

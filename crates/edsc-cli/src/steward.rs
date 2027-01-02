@@ -2,15 +2,7 @@ use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use edl_drivers::HumanDecisionCard;
 use serde::{Deserialize, Serialize};
 
-/// Hexadecimal string encoder for binary signatures and keys.
-pub fn hex_encode(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        use std::fmt::Write;
-        let _ = write!(s, "{:02x}", b);
-    }
-    s
-}
+pub use edl_crypto::hex_encode;
 
 /// Hexadecimal string decoder.
 pub fn hex_decode(hex_str: &str) -> Result<Vec<u8>, crate::CliError> {

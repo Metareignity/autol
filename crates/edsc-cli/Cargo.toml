@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 clap = { workspace = true }
 edl-ast = { path = "../edl-ast" }
+edl-crypto = { path = "../edl-crypto" }
 edl-parser = { path = "../edl-parser" }
 edl-checker = { path = "../edl-checker" }
 edl-ir = { path = "../edl-ir" }

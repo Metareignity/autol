@@ -557,17 +557,11 @@ impl JwtToken {
     }
 }
 
-/// Compute HMAC-SHA256 (RFC 2104) via the RustCrypto `hmac` crate.
-pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
-    let mut mac = <hmac::Hmac<Sha256> as hmac::Mac>::new_from_slice(key)
-        .unwrap_or_else(|_| unreachable!("HMAC accepts keys of any length"));
-    hmac::Mac::update(&mut mac, data);
-    hmac::Mac::finalize(mac).into_bytes().into()
-}
+pub use edl_crypto::hmac_sha256;
 
 /// Constant-time byte slice comparison to mitigate timing attacks.
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    subtle::ConstantTimeEq::ct_eq(a, b).into()
+    edl_crypto::constant_time_eq(a, b)
 }
 
 /// RFC 4648 Base64URL encoding (unpadded).

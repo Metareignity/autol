@@ -2,7 +2,6 @@ use crate::CyberneticPetriNet;
 use edl_ast::ActorDecl;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// Canonical wire format version for compiled enterprise bundles consumed by the runtime.
@@ -269,21 +268,7 @@ pub fn compute_topology_hash(net: &CyberneticPetriNet) -> Result<String, BundleE
     Ok(sha256_hex(&bytes))
 }
 
-/// Encodes lowercase hexadecimal SHA-256 digest of `bytes`.
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    encode_hex_bytes(&digest)
-}
-
-/// Encodes raw bytes as lowercase hex string.
-pub fn encode_hex_bytes(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        use std::fmt::Write;
-        let _ = write!(out, "{:02x}", b);
-    }
-    out
-}
+pub use edl_crypto::{hex_encode as encode_hex_bytes, sha256_hex};
 
 /// Decodes an optionally `0x`-prefixed hex string into raw bytes.
 pub fn decode_hex_bytes(hex_str: &str) -> Result<Vec<u8>, BundleError> {

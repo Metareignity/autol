@@ -662,6 +662,7 @@ name = "edl-auth"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "edl-crypto",
  "hmac",
  "rand 0.8.8",
  "rsa",
@@ -712,6 +713,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "edl-crypto"
+version = "0.1.0"
+dependencies = [
+ "hmac",
+ "sha2",
+ "subtle",
+]
+
+[[package]]
 name = "edl-designer"
 version = "0.1.0"
 dependencies = [
@@ -749,6 +759,7 @@ dependencies = [
  "edl-ast",
  "edl-checker",
  "edl-compliance",
+ "edl-crypto",
  "edl-drivers",
  "edl-ir",
  "edl-kms",
@@ -806,6 +817,7 @@ name = "edl-kms"
 version = "0.1.0"
 dependencies = [
  "chacha20poly1305",
+ "edl-crypto",
  "hmac",
  "rand 0.8.8",
  "serde",
@@ -822,6 +834,7 @@ dependencies = [
  "ed25519-dalek",
  "edl-ast",
  "edl-checker",
+ "edl-crypto",
  "edl-ir",
  "edl-parser",
  "serde",
@@ -934,6 +947,7 @@ dependencies = [
  "edl-checker",
  "edl-compliance",
  "edl-controllers",
+ "edl-crypto",
  "edl-designer",
  "edl-drivers",
  "edl-gateway",
