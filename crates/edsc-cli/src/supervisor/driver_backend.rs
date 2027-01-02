@@ -1,11 +1,7 @@
 #![forbid(unsafe_code)]
 
-use edl_drivers::{
-    AccountLease, AccountPool, CliAgentDriver, CliCommandConfig, CliProviderKind,
-    CodeEleganceSieve, DriverError, ExecutionProof, HostCredentialScanner, LlmBackendKind,
-    MutationSieveEngine, RawLlmConfig, RawLlmDriver, RawLlmRequest, RawLlmResponse,
-    SingleActorProof,
-};
+use edl_assurance::{CodeEleganceSieve, ExecutionProof, MutationSieveEngine, SingleActorProof};
+use edl_drivers::{AccountLease, AccountPool, CliAgentDriver, CliCommandConfig, CliProviderKind, DriverError, HostCredentialScanner, LlmBackendKind, RawLlmConfig, RawLlmDriver, RawLlmRequest, RawLlmResponse};
 use edl_gateway::EgressDispatchRequest;
 use edl_runtime::{PendingTask, TaskClaim};
 use serde::{Deserialize, Serialize};

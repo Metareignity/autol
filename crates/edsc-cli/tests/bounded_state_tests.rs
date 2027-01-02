@@ -3,7 +3,7 @@
 
 use ed25519_dalek::{Signer, SigningKey};
 use edl_checker::check_ast;
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use edl_gateway::{IngressDispatcher, IngressWebhookEvent};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

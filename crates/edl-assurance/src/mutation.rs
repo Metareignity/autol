@@ -1,4 +1,4 @@
-use crate::error::DriverError;
+use crate::error::AssuranceError;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,7 +179,7 @@ impl MutationSieveEngine {
         mutants: &[(SourceMutant, String)],
         mut test_runner: F,
         min_score: f64,
-    ) -> Result<MutationReport, DriverError>
+    ) -> Result<MutationReport, AssuranceError>
     where
         F: FnMut(&SourceMutant, &str) -> bool,
     {
@@ -211,7 +211,7 @@ impl MutationSieveEngine {
         let score = killed as f64 / total as f64;
 
         if score < min_score {
-            Err(DriverError::MutationScoreDeficit {
+            Err(AssuranceError::MutationScoreDeficit {
                 score_bps: (score * 10_000.0).round() as u32,
                 threshold_bps: (min_score * 10_000.0).round() as u32,
                 survived: survivors.len(),

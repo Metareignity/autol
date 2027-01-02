@@ -1,6 +1,6 @@
 use edl_checker::check_ast;
 use edl_controllers::{StlRobustnessMetric, StlSafetyZone};
-use edl_drivers::{CodeEleganceSieve, DriverError};
+use edl_assurance::{AssuranceError, CodeEleganceSieve};
 use edl_parser::parse_edl;
 
 #[test]
@@ -182,7 +182,7 @@ impl UserProfile {
         "Spaghetti code with excessive cyclomatic branching must be rejected"
     );
     match spaghetti_res.unwrap_err() {
-        DriverError::CodeEleganceDeficit {
+        AssuranceError::CodeEleganceDeficit {
             cyclomatic,
             max_cyclomatic,
             ..

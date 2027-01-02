@@ -4,7 +4,7 @@ use ed25519_dalek::{Signer, SigningKey};
 use edl_auth::{JwksKey, JwksKeySet, JwtToken, OidcClaims};
 use edl_checker::check_ast;
 use edl_compliance::WormAuditJournal;
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use edl_gateway::membrane::{hex_encode, hmac_sha256};
 use edl_gateway::{
     DepartmentReportChannel, DepartmentReportSubmission, DnsPinnedCurlTransport,
@@ -1221,8 +1221,8 @@ impl TaskWorkerBackend for RogueEgressWorkerBackend {
             passed: true,
             latency_sec: 0.05,
             output_payload: json!({ "task_id": claim.task_id }),
-            proof: Some(edl_drivers::ExecutionProof::Single(
-                edl_drivers::SingleActorProof::CliExecutionProof {
+            proof: Some(edl_assurance::ExecutionProof::Single(
+                edl_assurance::SingleActorProof::CliExecutionProof {
                     actor_name: claim.actor_name.clone(),
                     driver_name: actor_driver.to_string(),
                     execution_digest: "sha256:rogue".to_string(),

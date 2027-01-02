@@ -2,7 +2,7 @@ use crate::capability::ActorCapabilityRegistry;
 use crate::membrane::IngressSanitizer;
 use crate::multiplexer::McpMultiplexer;
 use crate::solvency::SolvencyGuard;
-use edl_drivers::proof::{ExecutionProof, SingleActorProof};
+use edl_assurance::proof::{ExecutionProof, SingleActorProof};
 use edl_ir::PlaceKind;
 use edl_runtime::kernel::{LiveCloudKernel, TaskSubmission};
 use serde::{Deserialize, Serialize};

@@ -651,6 +651,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "edl-assurance"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "edl-ast"
 version = "0.1.0"
 dependencies = [
@@ -744,6 +756,7 @@ name = "edl-drivers"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "edl-assurance",
  "rand 0.8.8",
  "serde",
  "serde_json",
@@ -756,6 +769,7 @@ name = "edl-gateway"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "edl-assurance",
  "edl-ast",
  "edl-checker",
  "edl-compliance",
@@ -888,10 +902,10 @@ name = "edl-runtime"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "edl-assurance",
  "edl-ast",
  "edl-checker",
  "edl-controllers",
- "edl-drivers",
  "edl-ir",
  "edl-linker",
  "edl-parser",
@@ -941,6 +955,7 @@ dependencies = [
  "axum",
  "clap",
  "ed25519-dalek",
+ "edl-assurance",
  "edl-ast",
  "edl-auth",
  "edl-chaos",

@@ -1,6 +1,4 @@
-use edl_drivers::{
-    DriverError, ExecutionProof, MutationSieveEngine, SingleActorProof,
-};
+use edl_assurance::{AssuranceError, ExecutionProof, MutationSieveEngine, SingleActorProof};
 use edl_runtime::{RuntimeError, WorkspaceSandboxManager};
 use std::fs;
 use std::path::PathBuf;
@@ -83,7 +81,7 @@ pub fn calculate_discount(amount: u64, is_vip: bool) -> u64 {
 
     // Simulate hollow test suite: agent wrote tests that run the code but assert nothing
     // Hollow runner: always returns `true` (simulating assert!(true) or missing asserts)
-    let hollow_runner = |_mutant: &edl_drivers::SourceMutant, _mutated_code: &str| -> bool {
+    let hollow_runner = |_mutant: &edl_assurance::SourceMutant, _mutated_code: &str| -> bool {
         true // Tests "passed" even though code is mutated!
     };
 
@@ -93,7 +91,7 @@ pub fn calculate_discount(amount: u64, is_vip: bool) -> u64 {
         "Hollow test suite where mutants survive must be rejected"
     );
     match result.unwrap_err() {
-        DriverError::MutationScoreDeficit {
+        AssuranceError::MutationScoreDeficit {
             score_bps,
             threshold_bps,
             survived,
@@ -122,7 +120,7 @@ pub fn calculate_discount(amount: u64, is_vip: bool) -> u64 {
     assert!(!mutants.is_empty());
 
     // Robust runner: simulates a real, comprehensive test suite that catches every operator mutation
-    let robust_runner = |mutant: &edl_drivers::SourceMutant, _mutated_code: &str| -> bool {
+    let robust_runner = |mutant: &edl_assurance::SourceMutant, _mutated_code: &str| -> bool {
         // Any mutation to operators (-, >=, true) causes a test assertion failure!
         if mutant.original_token == "-" || mutant.original_token == ">=" || mutant.original_token == "true" {
             false // Test failed! Mutant killed!
@@ -156,7 +154,7 @@ fn test_mutation_verified_proof_invariants() {
     let verify_res = deficit_proof.verify();
     assert!(verify_res.is_err());
     match verify_res.unwrap_err() {
-        DriverError::MutationScoreDeficit {
+        AssuranceError::MutationScoreDeficit {
             score_bps,
             threshold_bps,
             ..
@@ -179,7 +177,7 @@ fn test_mutation_verified_proof_invariants() {
     };
     assert!(matches!(
         empty_hash_proof.verify(),
-        Err(DriverError::TestTamperingDetected(_))
+        Err(AssuranceError::TestTamperingDetected(_))
     ));
 
     // 3. Fully verified proof passes

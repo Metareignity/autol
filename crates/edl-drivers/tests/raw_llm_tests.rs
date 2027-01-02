@@ -1,4 +1,4 @@
-use edl_drivers::proof::SingleActorProof;
+use edl_assurance::proof::SingleActorProof;
 use edl_drivers::raw_llm::{
     ChatMessage, LlmBackendKind, RawLlmConfig, RawLlmDriver, RawLlmRequest,
 };

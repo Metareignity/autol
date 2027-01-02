@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use edl_ast::EnterpriseAst;
-use edl_drivers::{ExecutionProof, HumanDecisionCard, HumanStewardDriver, MultiSigHumanStewardDriver, SingleActorProof, Untrusted};
+use edl_assurance::{ExecutionProof, HumanDecisionCard, HumanStewardDriver, MultiSigHumanStewardDriver, SingleActorProof, Untrusted};
 use edl_ir::{PlaceKind, TransitionId, TransitionTargetKind};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

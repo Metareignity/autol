@@ -4,7 +4,7 @@
 //! `submit_task` with an execution proof, `review_task`. Nothing here is specific to humans;
 //! a sandbox worker can stand in for any actor seat. No network, no clock, no randomness.
 
-use edl_drivers::{ExecutionProof, SingleActorProof};
+use edl_assurance::{ExecutionProof, SingleActorProof};
 use edl_runtime::{LiveCloudKernel, TaskSubmission};
 
 /// A simulated worker bound to an actor seat.

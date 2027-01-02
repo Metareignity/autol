@@ -1171,7 +1171,7 @@ pub(crate) fn handle_runtime_cmd(cmd: Commands) -> Option<Commands> {
                     exit(1);
                 }
             };
-            let card: edl_drivers::HumanDecisionCard = match serde_json::from_str(&card_str) {
+            let card: edl_assurance::HumanDecisionCard = match serde_json::from_str(&card_str) {
                 Ok(c) => c,
                 Err(e) => {
                     eprintln!("Failed to parse HumanDecisionCard JSON: {}", e);

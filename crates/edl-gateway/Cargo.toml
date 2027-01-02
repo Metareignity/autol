@@ -12,6 +12,7 @@ hmac = { workspace = true }
 subtle = { workspace = true }
 ed25519-dalek = { workspace = true }
 edl-ast = { path = "../edl-ast" }
+edl-assurance = { path = "../edl-assurance" }
 edl-compliance = { path = "../edl-compliance" }
 edl-crypto = { path = "../edl-crypto" }
 edl-drivers = { path = "../edl-drivers" }

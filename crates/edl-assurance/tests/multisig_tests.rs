@@ -1,5 +1,5 @@
 use ed25519_dalek::{Signer, SigningKey};
-use edl_drivers::{HumanDecisionCard, MultiSigHumanStewardDriver};
+use edl_assurance::{HumanDecisionCard, MultiSigHumanStewardDriver};
 use rand::rngs::OsRng;
 
 #[test]

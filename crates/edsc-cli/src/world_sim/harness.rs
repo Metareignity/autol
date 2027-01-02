@@ -8,7 +8,7 @@ use super::spec::{
 use crate::bootstrap::{bootstrap_live_enterprise, parse_env_pairs};
 use crate::payment_sim::{stripe_signature, PaymentSimConfig};
 use crate::steward::{hex_encode, parse_signing_key, sign_decision_card};
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use edl_gateway::membrane::hmac_sha256;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};

@@ -318,7 +318,8 @@ fn test_preflight_checks_and_require_live_ai_fail_closed_behavior() {
 
 #[test]
 fn test_oauth_cli_account_pool_scrubbing_and_fallback_execution() {
-    use edl_drivers::{AccountPool, AccountProfile, CliProviderKind, ExecutionProof, SingleActorProof};
+    use edl_assurance::{ExecutionProof, SingleActorProof};
+    use edl_drivers::{AccountPool, AccountProfile, CliProviderKind};
 
     let root = temp_dir("oauth_cli_pool");
     let bin_dir = root.join("bin");
@@ -438,7 +439,8 @@ fn test_oauth_cli_account_pool_scrubbing_and_fallback_execution() {
 
 #[test]
 fn test_agy_oauth_fallback_model_routing_and_json_envelope() {
-    use edl_drivers::{AccountPool, AccountProfile, CliProviderKind, ExecutionProof, SingleActorProof};
+    use edl_assurance::{ExecutionProof, SingleActorProof};
+    use edl_drivers::{AccountPool, AccountProfile, CliProviderKind};
 
     let root = temp_dir("agy_cli_pool");
     let bin_dir = root.join("bin");

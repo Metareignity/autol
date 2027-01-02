@@ -2,7 +2,7 @@
 
 use ed25519_dalek::{Signer, SigningKey};
 use edl_checker::check_ast;
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use edl_gateway::{ActorCapabilityRegistry, SolvencyGuard};
 use edl_ir::PlaceKind;
 use edl_linker::CyberneticPetriNet;

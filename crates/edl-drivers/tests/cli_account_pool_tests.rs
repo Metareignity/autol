@@ -138,7 +138,7 @@ fn test_cli_agent_driver_mock_execution_and_proof() {
     proof.verify().expect("proof should verify cleanly");
 
     match proof {
-        edl_drivers::SingleActorProof::CliExecutionProof {
+        edl_assurance::SingleActorProof::CliExecutionProof {
             actor_name,
             driver_name,
             execution_digest,

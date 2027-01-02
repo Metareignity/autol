@@ -206,8 +206,8 @@ pub fn run_sandbox_replay(
             latency_sec: 1.0,
             payload: json!({ "sandbox": true, "seed": req.seed, "step": step }),
             signature_hex: None,
-            proof: Some(edl_drivers::ExecutionProof::Single(
-                edl_drivers::SingleActorProof::CliExecutionProof {
+            proof: Some(edl_assurance::ExecutionProof::Single(
+                edl_assurance::SingleActorProof::CliExecutionProof {
                     actor_name: actor,
                     driver_name,
                     execution_digest: exec_digest,

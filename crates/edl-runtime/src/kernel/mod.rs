@@ -61,7 +61,7 @@ pub struct TaskSubmission {
     pub payload: serde_json::Value,
     pub signature_hex: Option<String>,
     #[serde(default)]
-    pub proof: Option<edl_drivers::ExecutionProof>,
+    pub proof: Option<edl_assurance::ExecutionProof>,
 }
 
 #[derive(Debug, Clone)]

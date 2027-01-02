@@ -1,5 +1,5 @@
 use ed25519_dalek::SigningKey;
-use edl_drivers::{HumanDecisionCard, HumanStewardDriver};
+use edl_assurance::{HumanDecisionCard, HumanStewardDriver};
 use edsc_cli::{
     hex_decode, hex_encode, parse_signing_key, sign_decision_card, verify_decision_signature,
 };
@@ -26,7 +26,7 @@ fn test_steward_sign_and_verify_valid_card() {
     let verified = verify_decision_signature(&payload).expect("verify");
     assert!(verified);
 
-    // Verify directly with edl_drivers::HumanStewardDriver
+    // Verify directly with edl_assurance::HumanStewardDriver
     let verifying_key = signing_key.verifying_key();
     let driver = HumanStewardDriver::new(verifying_key);
     let sig_bytes = hex_decode(&payload.signature_hex).expect("decode sig");

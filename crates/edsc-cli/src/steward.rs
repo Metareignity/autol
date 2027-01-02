@@ -1,5 +1,5 @@
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use serde::{Deserialize, Serialize};
 
 pub use edl_crypto::hex_encode;

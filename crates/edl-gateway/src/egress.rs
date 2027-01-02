@@ -1,5 +1,6 @@
 use crate::manifest::ActuatorBinding;
-use edl_drivers::{HumanDecisionCard, McpAgentDriver};
+use edl_assurance::{HumanDecisionCard};
+use edl_drivers::{McpAgentDriver};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

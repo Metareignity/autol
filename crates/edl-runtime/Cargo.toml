@@ -9,7 +9,7 @@ edl-ast = { path = "../edl-ast" }
 edl-ir = { path = "../edl-ir" }
 edl-linker = { path = "../edl-linker" }
 edl-wasm-guard = { path = "../edl-wasm-guard" }
-edl-drivers = { path = "../edl-drivers" }
+edl-assurance = { path = "../edl-assurance" }
 edl-controllers = { path = "../edl-controllers" }
 edl-storage = { path = "../edl-storage" }
 ed25519-dalek = { workspace = true }

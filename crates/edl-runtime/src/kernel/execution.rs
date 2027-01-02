@@ -21,7 +21,7 @@ impl LiveCloudKernel {
     pub fn try_lock_and_dispatch_signed(
         &mut self,
         transition_id: TransitionId,
-        decision_card: Option<&edl_drivers::HumanDecisionCard>,
+        decision_card: Option<&edl_assurance::HumanDecisionCard>,
         signature_bytes: Option<&[u8; 64]>,
     ) -> Result<DispatchReceipt, crate::RuntimeError> {
         self.try_lock_and_dispatch_signed_inner(transition_id, decision_card, signature_bytes)
@@ -31,7 +31,7 @@ impl LiveCloudKernel {
     fn try_lock_and_dispatch_signed_inner(
         &mut self,
         transition_id: TransitionId,
-        decision_card: Option<&edl_drivers::HumanDecisionCard>,
+        decision_card: Option<&edl_assurance::HumanDecisionCard>,
         signature_bytes: Option<&[u8; 64]>,
     ) -> Result<DispatchReceipt, String> {
         let tid_idx = transition_id.0 as usize;
@@ -182,7 +182,7 @@ impl LiveCloudKernel {
                 let sig = signature_bytes.ok_or_else(|| {
                     format!("CRYPTOGRAPHIC_SIGNATURE_REQUIRED: Missing 64-byte Ed25519 signature for actor '{}'", a.name)
                 })?;
-                let steward = edl_drivers::HumanStewardDriver::new(*key);
+                let steward = edl_assurance::HumanStewardDriver::new(*key);
                 steward.verify_decision(card, sig).map_err(|e| {
                     format!(
                         "CRYPTOGRAPHIC_SIGNATURE_FAILED for actor '{}': {}",
@@ -624,7 +624,7 @@ impl LiveCloudKernel {
             .map(str::to_string);
 
         // 3a. Ingress Untrusted<Value> validation
-        let untrusted = edl_drivers::Untrusted::new(submission.payload);
+        let untrusted = edl_assurance::Untrusted::new(submission.payload);
         if let Some(err_msg) = untrusted.inspect().get("error") {
             if !err_msg.is_null() && submission.passed {
                 self.active_claims
@@ -650,7 +650,7 @@ impl LiveCloudKernel {
                 .or_else(|| untrusted.inspect().get("source"))
             {
                 if let Some(code_str) = code_val.as_str() {
-                    if let Err(e) = edl_drivers::CodeEleganceSieve::evaluate(code_str, 50, 50) {
+                    if let Err(e) = edl_assurance::CodeEleganceSieve::evaluate(code_str, 50, 50) {
                         self.active_claims
                             .insert(submission.task_id, (claim, receipt));
                         return Err(format!("CODE_ELEGANCE_DEFICIT: {}", e));

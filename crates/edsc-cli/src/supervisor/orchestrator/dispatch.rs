@@ -6,7 +6,7 @@ use super::{
 };
 use crate::supervisor::driver_backend::ProductionDriverBackend;
 use edl_designer::{CompileOptions, DesignerCompiler, WorkflowProposalRecord, WorkflowTier};
-use edl_drivers::ExecutionProof;
+use edl_assurance::ExecutionProof;
 use edl_gateway::EgressDispatchRequest;
 use edl_runtime::{PendingTask, TaskSubmission};
 use serde_json::{json, Value};

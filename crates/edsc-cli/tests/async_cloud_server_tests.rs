@@ -1,5 +1,5 @@
 use edl_checker::check_ast;
-use edl_drivers::{ExecutionProof, SingleActorProof};
+use edl_assurance::{ExecutionProof, SingleActorProof};
 use edl_gateway::{EgressHttpTransport, Gateway, RecordingOutboxTransport};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

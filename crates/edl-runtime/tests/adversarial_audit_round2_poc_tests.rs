@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use edl_ast::EnterpriseAst;
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use edl_ir::{PlaceKind, TransitionId};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

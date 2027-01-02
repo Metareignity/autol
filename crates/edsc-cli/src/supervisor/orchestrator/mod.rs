@@ -9,7 +9,7 @@ mod workspace_and_signals;
 use ed25519_dalek::SigningKey;
 use edl_ast::EnterpriseAst;
 use edl_compliance::WormAuditJournal;
-use edl_drivers::ExecutionProof;
+use edl_assurance::ExecutionProof;
 use edl_designer::WorkflowProposalRecord;
 use edl_gateway::{
     ActorCapabilityRegistry, EgressHttpTransport, Gateway, OutboxDrainReport, SolvencyGuard,

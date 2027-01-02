@@ -1,6 +1,6 @@
 use edl_ast::EnterpriseAst;
 use edl_checker::check_ast;
-use edl_drivers::{ExecutionProof, SingleActorProof};
+use edl_assurance::{ExecutionProof, SingleActorProof};
 use edl_ir::PlaceKind;
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

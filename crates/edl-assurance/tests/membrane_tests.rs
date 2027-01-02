@@ -1,4 +1,4 @@
-use edl_drivers::Untrusted;
+use edl_assurance::Untrusted;
 use serde_json::json;
 
 #[test]

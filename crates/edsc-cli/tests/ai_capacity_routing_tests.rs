@@ -49,7 +49,7 @@ fn backend_without_kernel_treats_every_provider_as_available() {
 fn supervisor_consumes_call_and_token_capacity_and_audits_usage() {
     use ed25519_dalek::SigningKey;
     use edl_compliance::WormAuditJournal;
-    use edl_drivers::{ExecutionProof, SingleActorProof};
+    use edl_assurance::{ExecutionProof, SingleActorProof};
     use edl_gateway::{Gateway, RecordingOutboxTransport};
     use edl_runtime::{ai_capacity_ledger, ai_tokens_ledger, PendingTask, TaskClaim, WorkspaceSandboxManager};
     use edsc_cli::supervisor::{AutonomousRuntimeSupervisor, TaskWorkerBackend, WorkerExecutionOutcome};

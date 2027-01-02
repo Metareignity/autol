@@ -1,5 +1,5 @@
 use crate::error::DriverError;
-use crate::proof::SingleActorProof;
+use edl_assurance::proof::SingleActorProof;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;

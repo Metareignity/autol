@@ -5,11 +5,8 @@
 //! - Autonomy upward-only ratchet
 
 use edl_checker::check_ast;
-use edl_drivers::{
-    format_decision_payload, parse_decision_response, DecisionBackendKind, DecisionConfig,
-    DecisionOutcome, DecisionQuestion, DecisionRequest, DecisionResponse, DecisionVerdict,
-    ExecutionProof, MockDecisionTransport, SingleActorProof,
-};
+use edl_assurance::{ExecutionProof, SingleActorProof};
+use edl_drivers::{format_decision_payload, parse_decision_response, DecisionBackendKind, DecisionConfig, DecisionOutcome, DecisionQuestion, DecisionRequest, DecisionResponse, DecisionVerdict, MockDecisionTransport};
 use edl_parser::parse_edl;
 use edl_runtime::{PendingTask, TaskClaim};
 use edsc_cli::supervisor::autonomy::{classify_path, ratchet_with_decision, Tier};

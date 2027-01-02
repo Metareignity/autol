@@ -1,5 +1,5 @@
 use crate::error::DriverError;
-use crate::proof::SingleActorProof;
+use edl_assurance::proof::SingleActorProof;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

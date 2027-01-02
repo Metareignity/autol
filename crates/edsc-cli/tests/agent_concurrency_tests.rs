@@ -41,7 +41,7 @@ impl TaskWorkerBackend for PeakConcurrencyBackend {
             passed: true,
             latency_sec: 0.04,
             output_payload: json!({ "task_id": claim.task_id }),
-            proof: Some(edl_drivers::ExecutionProof::Single(edl_drivers::SingleActorProof::CliExecutionProof {
+            proof: Some(edl_assurance::ExecutionProof::Single(edl_assurance::SingleActorProof::CliExecutionProof {
                 actor_name: claim.actor_name.clone(),
                 driver_name: actor_driver.to_string(),
                 execution_digest: "sha256:test".to_string(),

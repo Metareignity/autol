@@ -8,6 +8,7 @@ members = [
     "crates/edl-ir",
     "crates/edl-linker",
     "crates/edl-kernel",
+    "crates/edl-assurance",
     "crates/edl-wasm-guard",
     "crates/edl-drivers",
     "crates/edl-runtime",

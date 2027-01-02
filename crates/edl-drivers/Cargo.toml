@@ -5,6 +5,7 @@ edition = "2021"
 license = "FSL-1.1-Apache-2.0"
 
 [dependencies]
+edl-assurance = { path = "../edl-assurance" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

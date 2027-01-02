@@ -1,6 +1,6 @@
 use edl_ast::EnterpriseAst;
 use edl_checker::check_ast;
-use edl_drivers::{DriverError, ExecutionProof, SingleActorProof};
+use edl_assurance::{AssuranceError, ExecutionProof, SingleActorProof};
 use edl_ir::PlaceKind;
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;
@@ -24,7 +24,7 @@ fn test_zero_test_pass_count_is_rejected() {
         "GitCiProof with zero tests must be rejected by proof verifier"
     );
     match res.unwrap_err() {
-        DriverError::QuarantineViolation(msg) => {
+        AssuranceError::QuarantineViolation(msg) => {
             assert!(msg.contains("Zero tests executed"));
         }
         other => panic!("Expected QuarantineViolation, got {:?}", other),

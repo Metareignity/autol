@@ -1,5 +1,5 @@
 use ed25519_dalek::{Signer, SigningKey};
-use edl_drivers::proof::{ExecutionProof, SingleActorProof};
+use edl_assurance::proof::{ExecutionProof, SingleActorProof};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;
 use edl_runtime::kernel::{LiveCloudKernel, TaskSubmission};

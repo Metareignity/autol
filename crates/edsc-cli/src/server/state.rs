@@ -88,7 +88,7 @@ pub struct RenewClaimRequest {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SignDecisionRequest {
     pub transition_id: u32,
-    pub card: edl_drivers::HumanDecisionCard,
+    pub card: edl_assurance::HumanDecisionCard,
     pub signature_hex: String,
 }
 
@@ -149,7 +149,7 @@ fn default_true_flag() -> bool {
 pub struct OrganismDirectiveApiRequest {
     pub request: OrganismCapabilityRequest,
     #[serde(default)]
-    pub decision_card: Option<edl_drivers::HumanDecisionCard>,
+    pub decision_card: Option<edl_assurance::HumanDecisionCard>,
     #[serde(default)]
     pub signature_hex: Option<String>,
     #[serde(default)]

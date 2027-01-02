@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use edl_ast::EnterpriseAst;
-use edl_drivers::{ExecutionProof, HumanDecisionCard, SingleActorProof};
+use edl_assurance::{ExecutionProof, HumanDecisionCard, SingleActorProof};
 use edl_ir::{PlaceKind, TransitionId, TransitionTargetKind};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

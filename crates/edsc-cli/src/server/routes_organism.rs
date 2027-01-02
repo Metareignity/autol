@@ -3,7 +3,7 @@ use edl_designer::{
     MorphogenesisApprovalPolicy, WorkflowEvolutionEngine,
     WorkflowProposalRecord, WorkflowSynthesizeRequest, WorkflowTier,
 };
-use edl_drivers::HumanStewardDriver;
+use edl_assurance::HumanStewardDriver;
 use edl_ir::PlaceKind;
 use edl_linker::parse_verifying_key_hex;
 use edl_runtime::{RuntimeError, WalRecord};

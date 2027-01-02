@@ -1,4 +1,4 @@
-use edl_drivers::{ExecutionProof, SingleActorProof};
+use edl_assurance::{ExecutionProof, SingleActorProof};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;
 use edl_runtime::LiveCloudKernel;

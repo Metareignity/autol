@@ -1,5 +1,5 @@
 use ed25519_dalek::{Signer, SigningKey};
-use edl_drivers::{ExecutionProof, HumanDecisionCard, HumanStewardDriver, SingleActorProof, Untrusted};
+use edl_assurance::{ExecutionProof, HumanDecisionCard, HumanStewardDriver, SingleActorProof, Untrusted};
 use edl_runtime::LiveActorPosterior;
 use edl_wasm_guard::{WasmConstitutionEngine, WasmDecision};
 use rand::rngs::OsRng;

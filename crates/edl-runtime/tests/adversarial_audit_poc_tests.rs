@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::Path;
 
 use edl_ast::EnterpriseAst;
-use edl_drivers::{HumanDecisionCard, MultiSigHumanStewardDriver};
+use edl_assurance::{HumanDecisionCard, MultiSigHumanStewardDriver};
 use edl_ir::{PlaceKind, TransitionId};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;

@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use crate::membrane::{hex_encode, hmac_sha256};
-use edl_drivers::HumanDecisionCard;
+use edl_assurance::HumanDecisionCard;
 use edl_ir::TransitionId;
 use edl_runtime::LiveCloudKernel;
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-use crate::error::DriverError;
+use crate::error::AssuranceError;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -87,7 +87,7 @@ impl SingleActorProof {
         Sha256::digest(&serialized).into()
     }
 
-    pub fn verify(&self) -> Result<(), DriverError> {
+    pub fn verify(&self) -> Result<(), AssuranceError> {
 
         match self {
             Self::HumanPasskey {
@@ -97,19 +97,19 @@ impl SingleActorProof {
                 ..
             } => {
                 let key_bytes = hex_decode(verifying_key_hex)
-                    .map_err(|e| DriverError::HexDecodeError(format!("Invalid verifying key hex: {}", e)))?;
+                    .map_err(|e| AssuranceError::HexDecodeError(format!("Invalid verifying key hex: {}", e)))?;
                 if key_bytes.len() != 32 {
-                    return Err(DriverError::SignatureVerificationFailed("Verifying key must be exactly 32 bytes".to_string()));
+                    return Err(AssuranceError::SignatureVerificationFailed("Verifying key must be exactly 32 bytes".to_string()));
                 }
                 let mut arr = [0u8; 32];
                 arr.copy_from_slice(&key_bytes);
                 let verifying_key = VerifyingKey::from_bytes(&arr)
-                    .map_err(|e| DriverError::SignatureVerificationFailed(format!("Invalid Ed25519 public key: {}", e)))?;
+                    .map_err(|e| AssuranceError::SignatureVerificationFailed(format!("Invalid Ed25519 public key: {}", e)))?;
 
                 let sig_bytes = hex_decode(signature_hex)
-                    .map_err(|e| DriverError::HexDecodeError(format!("Invalid signature hex: {}", e)))?;
+                    .map_err(|e| AssuranceError::HexDecodeError(format!("Invalid signature hex: {}", e)))?;
                 if sig_bytes.len() != 64 {
-                    return Err(DriverError::SignatureVerificationFailed("Ed25519 signature must be exactly 64 bytes".to_string()));
+                    return Err(AssuranceError::SignatureVerificationFailed("Ed25519 signature must be exactly 64 bytes".to_string()));
                 }
                 let mut sig_arr = [0u8; 64];
                 sig_arr.copy_from_slice(&sig_bytes);
@@ -117,45 +117,45 @@ impl SingleActorProof {
 
                 verifying_key
                     .verify(signed_message.as_bytes(), &signature)
-                    .map_err(|e| DriverError::SignatureVerificationFailed(format!("Passkey cryptographic signature verification failed: {}", e)))?;
+                    .map_err(|e| AssuranceError::SignatureVerificationFailed(format!("Passkey cryptographic signature verification failed: {}", e)))?;
                 Ok(())
             }
             Self::GitCiProof { ci_exit_code, commit_sha, test_pass_count, .. } => {
                 if *ci_exit_code != 0 {
-                    return Err(DriverError::QuarantineViolation(format!("CI pipeline failed with exit code {}", ci_exit_code)));
+                    return Err(AssuranceError::QuarantineViolation(format!("CI pipeline failed with exit code {}", ci_exit_code)));
                 }
                 if *test_pass_count == 0 {
-                    return Err(DriverError::QuarantineViolation("Zero tests executed: test suite must contain at least 1 passing test".to_string()));
+                    return Err(AssuranceError::QuarantineViolation("Zero tests executed: test suite must contain at least 1 passing test".to_string()));
                 }
                 if commit_sha.len() < 7 {
-                    return Err(DriverError::QuarantineViolation("Invalid Git commit SHA length".to_string()));
+                    return Err(AssuranceError::QuarantineViolation("Invalid Git commit SHA length".to_string()));
                 }
                 Ok(())
             }
             Self::FinancialReceipt { amount_usd, invoice_id, .. } => {
                 if *amount_usd <= 0 {
-                    return Err(DriverError::General("Financial settlement amount must be positive".to_string()));
+                    return Err(AssuranceError::General("Financial settlement amount must be positive".to_string()));
                 }
                 if invoice_id.is_empty() {
-                    return Err(DriverError::General("Invoice ID cannot be empty".to_string()));
+                    return Err(AssuranceError::General("Invoice ID cannot be empty".to_string()));
                 }
                 Ok(())
             }
             Self::CoolifyDeployment { health_status, container_digest, .. } => {
                 if *health_status != 200 && *health_status != 204 {
-                    return Err(DriverError::General(format!("Coolify deployment health probe failed: HTTP {}", health_status)));
+                    return Err(AssuranceError::General(format!("Coolify deployment health probe failed: HTTP {}", health_status)));
                 }
                 if !container_digest.starts_with("sha256:") {
-                    return Err(DriverError::General("Container digest must be sha256 formatted".to_string()));
+                    return Err(AssuranceError::General("Container digest must be sha256 formatted".to_string()));
                 }
                 Ok(())
             }
             Self::PhysicalFieldSensor { reading_value, sensor_id, .. } => {
                 if *reading_value < 0.0 {
-                    return Err(DriverError::General("Physical sensor reading cannot be negative".to_string()));
+                    return Err(AssuranceError::General("Physical sensor reading cannot be negative".to_string()));
                 }
                 if sensor_id.is_empty() {
-                    return Err(DriverError::General("Sensor ID cannot be empty".to_string()));
+                    return Err(AssuranceError::General("Sensor ID cannot be empty".to_string()));
                 }
                 Ok(())
             }
@@ -166,13 +166,13 @@ impl SingleActorProof {
                 ..
             } => {
                 if *exit_code != 0 {
-                    return Err(DriverError::General(format!(
+                    return Err(AssuranceError::General(format!(
                         "CLI execution failed with exit code {}",
                         exit_code
                     )));
                 }
                 if execution_digest.is_empty() || workspace_merkle_root.is_empty() {
-                    return Err(DriverError::General(
+                    return Err(AssuranceError::General(
                         "CLI execution digest or workspace root cannot be empty".to_string(),
                     ));
                 }
@@ -184,7 +184,7 @@ impl SingleActorProof {
                 ..
             } => {
                 if prompt_digest.is_empty() || response_digest.is_empty() {
-                    return Err(DriverError::General(
+                    return Err(AssuranceError::General(
                         "Raw LLM prompt digest or response digest cannot be empty".to_string(),
                     ));
                 }
@@ -199,18 +199,18 @@ impl SingleActorProof {
                 ..
             } => {
                 if *exit_code != 0 {
-                    return Err(DriverError::General(format!(
+                    return Err(AssuranceError::General(format!(
                         "Mutation test suite execution failed with exit code {}",
                         exit_code
                     )));
                 }
                 if test_tree_hash.is_empty() {
-                    return Err(DriverError::TestTamperingDetected(
+                    return Err(AssuranceError::TestTamperingDetected(
                         "Acceptance test tree hash cannot be empty".to_string(),
                     ));
                 }
                 if *total_mutants > 0 && *mutation_score < 0.95 {
-                    return Err(DriverError::MutationScoreDeficit {
+                    return Err(AssuranceError::MutationScoreDeficit {
                         score_bps: (*mutation_score * 10_000.0).round() as u32,
                         threshold_bps: 9500,
                         survived: total_mutants - killed_mutants,
@@ -230,7 +230,7 @@ impl SingleActorProof {
                     || questions_hash.trim().is_empty()
                     || verdicts_json.trim().is_empty()
                 {
-                    return Err(DriverError::DecisionInvalidResponse(
+                    return Err(AssuranceError::DecisionInvalidResponse(
                         "Decision proof missing driver, input hash, questions hash, or verdicts"
                             .to_string(),
                     ));
@@ -241,12 +241,12 @@ impl SingleActorProof {
     }
     /// Validates cryptographic/structural evidence for a reported failure (`passed == false`)
     /// without rejecting non-zero exit codes or low mutation scores that caused the failure.
-    pub fn verify_failure_evidence(&self) -> Result<(), DriverError> {
+    pub fn verify_failure_evidence(&self) -> Result<(), AssuranceError> {
         match self {
             Self::HumanPasskey { .. } => self.verify(),
             Self::GitCiProof { commit_sha, .. } => {
                 if commit_sha.trim().is_empty() {
-                    return Err(DriverError::QuarantineViolation(
+                    return Err(AssuranceError::QuarantineViolation(
                         "Failed Git CI proof must record commit SHA".to_string(),
                     ));
                 }
@@ -254,13 +254,13 @@ impl SingleActorProof {
             }
             Self::FinancialReceipt { invoice_id, .. } => {
                 if invoice_id.trim().is_empty() {
-                    return Err(DriverError::General("Invoice ID cannot be empty".to_string()));
+                    return Err(AssuranceError::General("Invoice ID cannot be empty".to_string()));
                 }
                 Ok(())
             }
             Self::CoolifyDeployment { container_digest, .. } => {
                 if container_digest.trim().is_empty() {
-                    return Err(DriverError::General(
+                    return Err(AssuranceError::General(
                         "Container digest cannot be empty".to_string(),
                     ));
                 }
@@ -268,7 +268,7 @@ impl SingleActorProof {
             }
             Self::PhysicalFieldSensor { sensor_id, .. } => {
                 if sensor_id.trim().is_empty() {
-                    return Err(DriverError::General("Sensor ID cannot be empty".to_string()));
+                    return Err(AssuranceError::General("Sensor ID cannot be empty".to_string()));
                 }
                 Ok(())
             }
@@ -278,7 +278,7 @@ impl SingleActorProof {
                 ..
             } => {
                 if execution_digest.is_empty() || workspace_merkle_root.is_empty() {
-                    return Err(DriverError::General(
+                    return Err(AssuranceError::General(
                         "CLI execution digest or workspace root cannot be empty".to_string(),
                     ));
                 }
@@ -290,7 +290,7 @@ impl SingleActorProof {
                 ..
             } => {
                 if prompt_digest.is_empty() || response_digest.is_empty() {
-                    return Err(DriverError::General(
+                    return Err(AssuranceError::General(
                         "Raw LLM prompt digest or response digest cannot be empty".to_string(),
                     ));
                 }
@@ -298,7 +298,7 @@ impl SingleActorProof {
             }
             Self::MutationVerifiedProof { test_tree_hash, .. } => {
                 if test_tree_hash.is_empty() {
-                    return Err(DriverError::TestTamperingDetected(
+                    return Err(AssuranceError::TestTamperingDetected(
                         "Acceptance test tree hash cannot be empty".to_string(),
                     ));
                 }
@@ -310,7 +310,7 @@ impl SingleActorProof {
                 ..
             } => {
                 if input_hash.trim().is_empty() || questions_hash.trim().is_empty() {
-                    return Err(DriverError::DecisionInvalidResponse(
+                    return Err(AssuranceError::DecisionInvalidResponse(
                         "Decision failure proof missing input or questions hash".to_string(),
                     ));
                 }
@@ -350,10 +350,10 @@ impl ExecutionProof {
         maker_driver: &str,
         checker_driver: Option<&str>,
         opposing_kpi_pair: &(String, String),
-    ) -> Result<(), DriverError> {
+    ) -> Result<(), AssuranceError> {
         // 1. Separation of Identity
         if maker_actor == checker_actor {
-            return Err(DriverError::DualControlQuorumViolated(format!(
+            return Err(AssuranceError::DualControlQuorumViolated(format!(
                 "COLLUSION_REJECTED: Maker and Checker cannot be identical actor '{}'",
                 maker_actor
             )));
@@ -362,7 +362,7 @@ impl ExecutionProof {
         // 2. Separation of Powers / Anti-Collusion Driver Check
         if let Some(c_driver) = checker_driver {
             if maker_driver == c_driver && !maker_driver.is_empty() {
-                return Err(DriverError::DualControlQuorumViolated(format!(
+                return Err(AssuranceError::DualControlQuorumViolated(format!(
                     "ADVERSARIAL_AUDIT_VIOLATION: Maker and Checker share identical driver '{}'. Independent adversarial auditor mandated.",
                     maker_driver
                 )));
@@ -372,7 +372,7 @@ impl ExecutionProof {
         // 3. Verification of Opposing KPIs
         let (kpi_a, kpi_b) = opposing_kpi_pair;
         if kpi_a.to_lowercase() == kpi_b.to_lowercase() {
-            return Err(DriverError::DualControlQuorumViolated(
+            return Err(AssuranceError::DualControlQuorumViolated(
                 "Opposing KPI pair must represent conflicting utility functions (e.g. Velocity vs Defect_Elimination)"
                     .to_string(),
             ));
@@ -387,7 +387,7 @@ impl ExecutionProof {
         &self,
         maker_driver: &str,
         checker_driver: Option<&str>,
-    ) -> Result<(), DriverError> {
+    ) -> Result<(), AssuranceError> {
         match self {
             Self::Single(proof) => proof.verify_failure_evidence(),
             Self::AdversarialDualControl {
@@ -416,11 +416,11 @@ impl ExecutionProof {
         maker_driver: &str,
         checker_driver: Option<&str>,
         dual_control_mandated: bool,
-    ) -> Result<(), DriverError> {
+    ) -> Result<(), AssuranceError> {
         match self {
             Self::Single(proof) => {
                 if dual_control_mandated {
-                    return Err(DriverError::DualControlQuorumViolated("TOTALITARIAN_VIOLATION: High-consequence transition strictly mandates Adversarial Dual-Control. Single actor proof rejected.".to_string()));
+                    return Err(AssuranceError::DualControlQuorumViolated("TOTALITARIAN_VIOLATION: High-consequence transition strictly mandates Adversarial Dual-Control. Single actor proof rejected.".to_string()));
                 }
                 proof.verify()
             }
@@ -440,8 +440,8 @@ impl ExecutionProof {
                 )?;
 
                 // 4. Cryptographic verification of both proofs
-                maker_proof.verify().map_err(|e| DriverError::SignatureVerificationFailed(format!("Maker proof invalid: {}", e)))?;
-                checker_proof.verify().map_err(|e| DriverError::SignatureVerificationFailed(format!("Checker proof invalid: {}", e)))?;
+                maker_proof.verify().map_err(|e| AssuranceError::SignatureVerificationFailed(format!("Maker proof invalid: {}", e)))?;
+                checker_proof.verify().map_err(|e| AssuranceError::SignatureVerificationFailed(format!("Checker proof invalid: {}", e)))?;
 
                 Ok(())
             }
@@ -449,15 +449,15 @@ impl ExecutionProof {
     }
 }
 
-fn hex_decode(s: &str) -> Result<Vec<u8>, DriverError> {
+fn hex_decode(s: &str) -> Result<Vec<u8>, AssuranceError> {
     if !s.len().is_multiple_of(2) {
-        return Err(DriverError::HexDecodeError("Hex string must have even length".to_string()));
+        return Err(AssuranceError::HexDecodeError("Hex string must have even length".to_string()));
     }
     (0..s.len())
         .step_by(2)
         .map(|i| {
             u8::from_str_radix(&s[i..i + 2], 16)
-                .map_err(|e| DriverError::HexDecodeError(e.to_string()))
+                .map_err(|e| AssuranceError::HexDecodeError(e.to_string()))
         })
         .collect()
 }

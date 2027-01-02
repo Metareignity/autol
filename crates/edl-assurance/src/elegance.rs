@@ -1,4 +1,4 @@
-use crate::error::DriverError;
+use crate::error::AssuranceError;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -23,7 +23,7 @@ impl CodeEleganceSieve {
         source_code: &str,
         min_birkhoff_score: u32,
         max_cyclomatic: u32,
-    ) -> Result<CodeEleganceReport, DriverError> {
+    ) -> Result<CodeEleganceReport, AssuranceError> {
         Self::evaluate_internal(source_code, min_birkhoff_score, max_cyclomatic, false)
     }
 
@@ -34,7 +34,7 @@ impl CodeEleganceSieve {
         source_code: &str,
         min_birkhoff_score: u32,
         max_cyclomatic_per_fn: u32,
-    ) -> Result<CodeEleganceReport, DriverError> {
+    ) -> Result<CodeEleganceReport, AssuranceError> {
         Self::evaluate_internal(source_code, min_birkhoff_score, max_cyclomatic_per_fn, true)
     }
 
@@ -60,7 +60,7 @@ impl CodeEleganceSieve {
         min_birkhoff_score: u32,
         max_cyclomatic: u32,
         per_function: bool,
-    ) -> Result<CodeEleganceReport, DriverError> {
+    ) -> Result<CodeEleganceReport, AssuranceError> {
         let raw_bytes = source_code.len();
         if raw_bytes == 0 {
             return Ok(CodeEleganceReport {
@@ -161,7 +161,7 @@ impl CodeEleganceSieve {
             birkhoff_score >= min_birkhoff_score && reported_cyclomatic <= max_cyclomatic;
 
         if !acceptable {
-            Err(DriverError::CodeEleganceDeficit {
+            Err(AssuranceError::CodeEleganceDeficit {
                 birkhoff_score,
                 min_score: min_birkhoff_score,
                 cyclomatic: reported_cyclomatic,
