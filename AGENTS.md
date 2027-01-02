@@ -38,34 +38,33 @@ All future development must strictly adhere to the patterns synthesized from thr
 
 ## 3. Workspace Crate Architecture & Layering
 
-AutoL is organized as a Cargo workspace with 24 modular crates across 5 strictly layered tiers. Dependencies must strictly flow **inward** (Layer $N$ can only depend on Layer $< N$). Circular dependencies are strictly forbidden.
+AutoL is organized as a Cargo workspace with 26 modular crates across 5 strictly layered tiers. Dependencies must flow **inward** (`dep_layer <= crate_layer`; zero outward dependencies `dep_layer > crate_layer`, zero L2→L3 exceptions). Circular dependencies are strictly forbidden and enforced mechanically by `edsc-cli/tests/architecture_boundary_tests.rs`.
 
 ```
 Layer 4: Composition Root & Cloud Orchestration
-├── edsc-cli                  # Binary executable, CLI subcommands, Headless async REST daemon, live K8s client, Raft driver, DI root
+├── edsc-cli                  # Binary executable, CLI subcommands, Headless async REST daemon, live K8s client, Raft driver, DI root (KmsEnvelopeSealer)
 └── edsc-operator             # CRD types, multi-node StatefulSet/Service manifest generator, reconciler (applied live by edsc-cli)
 
 Layer 3: Enterprise Gateway, Zero-Trust Ports & Compliance
 ├── edl-gateway               # Webhook membrane (HMAC, sanitization), Idempotency WAL, worker MCP
 ├── edl-auth                  # JWT validation (HS256/EdDSA/RS256 via RustCrypto `rsa`), JWKS key set, RBAC
-├── edl-kms                   # ChaCha20-Poly1305 envelope encryption (RustCrypto), local KEK provider, sealed footers
+├── edl-kms                   # ChaCha20-Poly1305 envelope encryption (RustCrypto), local/cloud KEK providers, sealed footers
 ├── edl-compliance            # Hash-chained WORM journal, Ed25519 signatures, SOC 2 evidence summary (not an attestation)
 ├── edl-proto                 # Protobuf definitions (edsc.v1), gRPC framing, VerifiedEnterpriseBundle deploy wire
 ├── edl-telemetry             # Metrics collection, OpenTelemetry traces (OTLP/W3C), PROV-DM audit logs
-└── edl-drivers               # MCP JSON-RPC, Substrate, and human-in-the-loop adapters
+└── edl-drivers               # External/host adapters only: CLI pool, installer, LLM Decision transport, Raw LLM, discovery, TargetResolver, MCP payload builder
 
 Layer 2: Distributed Supervision, Durability & Chaos (Pure Execution Plane)
-├── edl-runtime               # Live engine supervisor, multi-tenant isolation, VerifiedEnterpriseBundle verifier/applier (depends on L3 `edl-drivers`)
-├── edl-storage               # Encrypted LSM-Tree engine (MemTable, BloomFilter, streaming k-way compactor) (depends on L3 `edl-kms`)
+├── edl-runtime               # Live engine supervisor, multi-tenant isolation, VerifiedEnterpriseBundle verifier/applier
+├── edl-storage               # LSM-Tree engine (MemTable, BloomFilter, streaming k-way compactor, `EnvelopeSealer` DIP port)
 ├── edl-raft                  # Raft consensus state machine driving AsyncRaftCluster kernel WAL & snapshot replication
 ├── edl-chaos                 # Fault injection and linearizability checker validating simulated and multi-node failover
 └── edl-wasm-guard            # Fuel-metered Wasmtime module enforcing ledger floor and separation-of-duty checks
 
-> **Known layering exceptions (L2→L3):** `edl-runtime` depends directly on `edl-drivers`, and `edl-storage` depends directly on `edl-kms`. Layers 0–1 have zero outward leaks.
-
-Layer 1: Designer Compiler Plane, Deterministic Engine & Formal Assurance
+Layer 1: Designer Compiler Plane, Assurance Primitives & Deterministic Engine
 ├── edl-designer              # Pure Designer compiler, typed mutation + graft (one proof path), simulator, Designer MCP
-├── edl-kernel                # CTSPN execution microkernel, flat Arena vectors, marking transitions, 2PL escrow
+├── edl-kernel                # CTSPN execution microkernel, flat Arena vectors, marking transitions, 2PL escrow (zero wall-clock calls)
+├── edl-assurance             # Pure verification types & gates: `Untrusted<T>`, `HumanDecisionCard`, `ExecutionProof`, `CodeEleganceSieve`, `MutationSieveEngine`
 ├── edl-controllers           # Industrial closed-loop flow regulators (PID, Kelly, TokenBucket, AIMD, STL robustness)
 ├── edl-proof                 # Model checking only: TLA+ text generator, bounded BFS state-space checker
 ├── edl-judges                # Heuristic design judges (gauntlets); opt-in, never a compile gate
@@ -73,16 +72,17 @@ Layer 1: Designer Compiler Plane, Deterministic Engine & Formal Assurance
 ├── edl-checker               # 5-pass static type verification, interval arithmetic, conservation, axiomatic decoupling
 └── edl-ir                    # Flat Petri Net intermediate representation
 
-Layer 0: Pure Syntax, Formatting & Domain
+Layer 0: Pure Syntax, Formatting & Crypto Primitives
 ├── edl-ast                   # Abstract Syntax Tree types, linear resource definitions, AST pretty-printer
-└── edl-parser                # Pest grammar specification and text tokenization
+├── edl-parser                # Pest grammar specification and text tokenization
+└── edl-crypto                # Shared RustCrypto wrappers (`sha256_bytes`, `sha256_hex`, `hmac_sha256`, `constant_time_eq`, `hex_encode`)
 ```
 
 ---
 
 ## 4. Mandatory Rules for Adding or Modifying Code
 
-1. **Inward Dependency Rule:** Inner crates (`edl-ast`, `edl-parser`, `edl-checker`, `edl-ir`, `edl-linker`, `edl-kernel`) must **never** import external networking, HTTP, or async frameworks (`axum`, `tokio`, `reqwest`).
+1. **Inward Dependency Rule:** Inner crates (`edl-ast`, `edl-parser`, `edl-crypto`, `edl-checker`, `edl-ir`, `edl-linker`, `edl-kernel`, `edl-assurance`) must **never** import external networking, HTTP, or async frameworks (`axum`, `tokio`, `reqwest`). All 26 crates must satisfy `dep_layer <= crate_layer` (enforced by `architecture_boundary_tests.rs`).
 2. **Lint Inheritance:** Every crate `Cargo.toml` must include `[lints]\nworkspace = true`.
 3. **PDB & Build Profile Safety:** Root `[profile.dev]` and `[profile.test]` must retain `debug = 1` to prevent MSVC PDB 2GB limits (`LNK1140`) and disk bloat.
 4. **Arena-Indexed Indices:** Places, transitions, and registers are stored in flat `Vec` arenas and referenced by strongly typed IDs (`PlaceId(u32)`, `TransitionId(u32)`). Avoid graph pointer soup (`Rc<RefCell<Node>>`).

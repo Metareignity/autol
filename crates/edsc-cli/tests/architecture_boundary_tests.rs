@@ -300,3 +300,145 @@ fn test_mcp_and_designer_mcp_and_model_save_boundaries() {
         "Rejected save must not write EDL file to disk"
     );
 }
+
+#[test]
+fn test_workspace_layer_dag_purity_and_license_isolation() {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::Path;
+
+    let layers: BTreeMap<&str, u8> = BTreeMap::from([
+        // Layer 0: pure syntax & crypto primitives
+        ("edl-ast", 0),
+        ("edl-parser", 0),
+        ("edl-crypto", 0),
+        // Layer 1: pure compiler, kernel, assurance & formal verification
+        ("edl-ir", 1),
+        ("edl-checker", 1),
+        ("edl-linker", 1),
+        ("edl-controllers", 1),
+        ("edl-kernel", 1),
+        ("edl-assurance", 1),
+        ("edl-proof", 1),
+        ("edl-judges", 1),
+        ("edl-designer", 1),
+        // Layer 2: pure execution plane (no L3 deps)
+        ("edl-runtime", 2),
+        ("edl-storage", 2),
+        ("edl-raft", 2),
+        ("edl-chaos", 2),
+        ("edl-wasm-guard", 2),
+        // Layer 3: enterprise gateway, security adapters, wire & compliance
+        ("edl-gateway", 3),
+        ("edl-auth", 3),
+        ("edl-kms", 3),
+        ("edl-drivers", 3),
+        ("edl-compliance", 3),
+        ("edl-proto", 3),
+        ("edl-telemetry", 3),
+        // Layer 4: composition root & cloud operator
+        ("edsc-cli", 4),
+        ("edsc-operator", 4),
+    ]);
+
+    let apache_crates: BTreeSet<&str> =
+        BTreeSet::from(["edl-ast", "edl-parser", "edl-checker", "edl-ir"]);
+    let pure_crates: BTreeSet<&str> = BTreeSet::from([
+        "edl-ast",
+        "edl-parser",
+        "edl-crypto",
+        "edl-checker",
+        "edl-ir",
+        "edl-linker",
+        "edl-kernel",
+        "edl-assurance",
+    ]);
+    let forbidden_io = ["tokio", "axum", "reqwest"];
+
+    let crates_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut seen_crates = BTreeSet::new();
+
+    for entry in std::fs::read_dir(&crates_dir).expect("read crates dir") {
+        let entry = entry.expect("dir entry");
+        let manifest_path = entry.path().join("Cargo.toml");
+        if !manifest_path.is_file() {
+            continue;
+        }
+        let crate_name = entry
+            .file_name()
+            .into_string()
+            .expect("utf8 crate dir name");
+        let crate_layer = *layers
+            .get(crate_name.as_str())
+            .unwrap_or_else(|| panic!("Unregistered crate in layer table: {crate_name}"));
+        seen_crates.insert(crate_name.clone());
+
+        let text = std::fs::read_to_string(&manifest_path).expect("read Cargo.toml");
+        assert!(
+            text.contains("version.workspace = true"),
+            "{crate_name} must inherit version.workspace = true"
+        );
+        assert!(
+            text.contains("edition.workspace = true"),
+            "{crate_name} must inherit edition.workspace = true"
+        );
+        assert!(
+            text.contains("[lints]") && text.contains("workspace = true"),
+            "{crate_name} must inherit [lints] workspace = true"
+        );
+
+        let expected_license = if apache_crates.contains(crate_name.as_str()) {
+            "license = \"Apache-2.0\""
+        } else {
+            "license = \"FSL-1.1-Apache-2.0\""
+        };
+        assert!(
+            text.contains(expected_license),
+            "{crate_name} must declare {expected_license}"
+        );
+
+        // Parse normal [dependencies] keys only (ignore [dev-dependencies]).
+        let mut in_deps = false;
+        for raw_line in text.lines() {
+            let line = raw_line.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                continue;
+            }
+            if line.starts_with('[') && line.ends_with(']') {
+                in_deps = line == "[dependencies]";
+                continue;
+            }
+            if !in_deps {
+                continue;
+            }
+            let Some((dep_name, _)) = line.split_once('=') else {
+                continue;
+            };
+            let dep_name = dep_name.trim();
+
+            if pure_crates.contains(crate_name.as_str()) {
+                assert!(
+                    !forbidden_io.contains(&dep_name),
+                    "Pure crate {crate_name} must not depend on {dep_name}"
+                );
+            }
+            if let Some(&dep_layer) = layers.get(dep_name) {
+                assert!(
+                    dep_layer <= crate_layer,
+                    "Outward dependency forbidden: {crate_name} (L{crate_layer}) -> {dep_name} (L{dep_layer})"
+                );
+                if apache_crates.contains(crate_name.as_str()) {
+                    assert!(
+                        apache_crates.contains(dep_name),
+                        "Apache-2.0 crate {crate_name} must not depend on non-Apache crate {dep_name}"
+                    );
+                }
+            }
+        }
+    }
+
+    assert_eq!(
+        seen_crates.len(),
+        layers.len(),
+        "Layer table does not match crates/ directory entries"
+    );
+}
