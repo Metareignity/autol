@@ -51,7 +51,9 @@ fn execute_atomic(
     passed: bool,
 ) -> Result<(), String> {
     let receipt = kernel.try_lock_and_dispatch(tid)?;
-    kernel.commit_transition_completion(&receipt, passed, 0.1)
+    kernel
+        .commit_transition_completion(&receipt, passed, 0.1)
+        .map_err(|e| e.to_string())
 }
 
 fn ledger_balance(kernel: &LiveCloudKernel, name: &str) -> i128 {
@@ -319,7 +321,7 @@ fn test_one_body_cross_department_shock_cascade() {
         .try_lock_and_dispatch_signed(ft_tid, Some(&card), Some(&sig))
         .unwrap_err();
     assert!(
-        err.contains("STEWARD_REVOKED"),
+        err.to_string().contains("STEWARD_REVOKED"),
         "Expected STEWARD_REVOKED lockout, got: {}",
         err
     );

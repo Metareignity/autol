@@ -172,7 +172,7 @@ fn the_code_quality_check_runs_only_when_the_task_opts_in() {
     let mut k = kernel(EDL);
     k.initialize_live_genesis();
     let opted_in = submit(&mut k, "builder").unwrap_err();
-    assert!(opted_in.starts_with("CODE_ELEGANCE_DEFICIT"), "{opted_in}");
+    assert!(opted_in.to_string().starts_with("CODE_ELEGANCE_DEFICIT"), "{opted_in}");
     k.inject_tokens("#Exit<OPEN>", 1).unwrap();
     submit(&mut k, "officer").expect("no code_elegance gate declared: not checked");
 }

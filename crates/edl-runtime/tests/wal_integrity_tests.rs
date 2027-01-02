@@ -105,7 +105,7 @@ fn mid_file_damage_refuses_to_boot_without_steward_repair() {
     let wal_path = d.join("kernel.wal");
     std::fs::write(&wal_path, format!("{}\n{{\"Ingre\n{}\n", rec(1, "a"), rec(2, "b"))).unwrap();
     let err = kernel().recover_from_disk(None, Some(&wal_path)).expect_err("fails closed");
-    assert!(err.contains("Invalid WAL line 2"), "{err}");
+    assert!(err.to_string().contains("Invalid WAL line 2"), "{err}");
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "nothing rewritten or quarantined automatically");
 }
 

@@ -163,7 +163,7 @@ fn test_wal_crash_recovery_preserves_revocations_cards_and_ingress() {
     let err = recovered
         .try_lock_and_dispatch_signed(ft_tid, Some(&card), Some(&sig))
         .unwrap_err();
-    assert!(err.contains("STEWARD_REVOKED") || err.contains("REPLAY_ATTACK"));
+    assert!(err.to_string().contains("STEWARD_REVOKED") || err.to_string().contains("REPLAY_ATTACK"));
 
     let dup_ev = IngressWebhookEvent {
         tool: "lago".to_string(),

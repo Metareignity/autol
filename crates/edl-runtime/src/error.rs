@@ -46,6 +46,8 @@ pub enum RuntimeError {
     Primitive(#[from] PrimitiveError),
     #[error("Runtime error: {0}")]
     General(String),
+    #[error("{0}")]
+    Domain(String),
 }
 
 /// Errors of the kernel's governance and evidence primitives: steward quorum and recall,

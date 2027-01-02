@@ -489,7 +489,7 @@ impl AutonomousRuntimeSupervisor {
                             &self.kernel,
                             edl_gateway::FailureCategory::KernelTransitionRejection,
                             &actor_name,
-                            &err,
+                            &err.to_string(),
                         );
                     }
                 }

@@ -83,7 +83,7 @@ fn test_runtime_elastic_role_autoscaling_and_scale_to_zero() {
         res3.is_err(),
         "Should be saturated when in-flight reaches active capacity"
     );
-    assert!(res3.unwrap_err().contains("capacity saturated"));
+    assert!(res3.unwrap_err().to_string().contains("capacity saturated"));
 
     // Complete task 1
     kernel

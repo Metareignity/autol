@@ -212,6 +212,7 @@ fn test_live_cloud_kernel_steward_signature_enforcement_and_task_claim_submit() 
     );
     assert!(res_no_sig
         .unwrap_err()
+        .to_string()
         .contains("CRYPTOGRAPHIC_STEWARD_REQUIRED"));
 
     // 2. Try dispatching with invalid signature -> MUST FAIL
@@ -221,6 +222,7 @@ fn test_live_cloud_kernel_steward_signature_enforcement_and_task_claim_submit() 
     assert!(res_bad_sig.is_err());
     assert!(res_bad_sig
         .unwrap_err()
+        .to_string()
         .contains("CRYPTOGRAPHIC_SIGNATURE_FAILED"));
 
     // 3. Try dispatching with card approved=false -> MUST FAIL
@@ -232,7 +234,7 @@ fn test_live_cloud_kernel_steward_signature_enforcement_and_task_claim_submit() 
     let res_rejected =
         kernel.try_lock_and_dispatch_signed(tid, Some(&rejected_card), Some(&rej_sig));
     assert!(res_rejected.is_err());
-    assert!(res_rejected.unwrap_err().contains("STEWARD_REJECTED"));
+    assert!(res_rejected.unwrap_err().to_string().contains("STEWARD_REJECTED"));
 
     // 4. Dispatch with valid cryptographic signature -> MUST SUCCEED
     let valid_sig = signing_key.sign(&card.signing_payload()).to_bytes();
@@ -323,5 +325,6 @@ fn test_live_cloud_kernel_steward_signature_enforcement_and_task_claim_submit() 
     assert!(res_wasm_trap.is_err());
     assert!(res_wasm_trap
         .unwrap_err()
+        .to_string()
         .contains("WASM_TRAP_01: Solvency Floor Breached"));
 }

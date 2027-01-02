@@ -699,7 +699,7 @@ impl McpServer {
                     .or_else(|| args.get("actor_name").and_then(|v| v.as_str()).and_then(|a| kernel.attribution_for_actor(a)));
                 remaining_balance = kernel
                     .charge_operating_cost_attributed(&name, cost_dollars, "llm_tokens", attribution.as_deref())
-                    .map_err(|e| JsonRpcError { code: -32000, message: e, data: None })?;
+                    .map_err(|e| JsonRpcError { code: -32000, message: e.to_string(), data: None })?;
                 deducted = true;
             }
         }

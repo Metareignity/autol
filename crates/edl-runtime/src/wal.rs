@@ -643,6 +643,13 @@ pub struct RecoveryInputs {
 pub fn load_recovery_inputs(
     checkpoint_path: Option<&std::path::Path>,
     wal_path: Option<&std::path::Path>,
+) -> Result<RecoveryInputs, crate::RuntimeError> {
+    load_recovery_inputs_inner(checkpoint_path, wal_path).map_err(crate::RuntimeError::Domain)
+}
+
+fn load_recovery_inputs_inner(
+    checkpoint_path: Option<&std::path::Path>,
+    wal_path: Option<&std::path::Path>,
 ) -> Result<RecoveryInputs, String> {
     let mut out = RecoveryInputs::default();
 

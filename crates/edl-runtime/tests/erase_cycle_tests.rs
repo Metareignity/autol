@@ -38,8 +38,8 @@ fn only_terminal_states_are_terminal() {
 fn money_and_live_work_can_never_be_retired() {
     let mut k = kernel();
     k.inject_tokens("#Ticket<NEW>", 2).unwrap();
-    assert!(k.retire_tokens("$Treasury", 10).unwrap_err().contains("RETIRE_REFUSED"));
-    assert!(k.retire_tokens("#Ticket<NEW>", 1).unwrap_err().contains("RETIRE_REFUSED"));
+    assert!(k.retire_tokens("$Treasury", 10).unwrap_err().to_string().contains("RETIRE_REFUSED"));
+    assert!(k.retire_tokens("#Ticket<NEW>", 1).unwrap_err().to_string().contains("RETIRE_REFUSED"));
     assert_eq!(count(&k, "#Ticket<NEW>"), 2);
     assert_eq!(count(&k, "$Treasury"), 100);
 }

@@ -70,7 +70,7 @@ fn test_totalitarian_adversarial_verification_suite() {
 
     let reject_res = kernel.submit_task(bad_submission);
     assert!(reject_res.is_err(), "Single actor proof must be rejected for $2000 spend");
-    assert!(reject_res.unwrap_err().contains("strictly mandates Adversarial Dual-Control"));
+    assert!(reject_res.unwrap_err().to_string().contains("strictly mandates Adversarial Dual-Control"));
 
     // 2. Collusion rejection: Maker and Checker cannot be the same actor
     let dev_proof = SingleActorProof::GitCiProof {
@@ -102,7 +102,7 @@ fn test_totalitarian_adversarial_verification_suite() {
 
     let collusion_res = kernel.submit_task(collusion_submission);
     assert!(collusion_res.is_err());
-    assert!(collusion_res.unwrap_err().contains("COLLUSION_REJECTED"));
+    assert!(collusion_res.unwrap_err().to_string().contains("COLLUSION_REJECTED"));
 
     // 3. Independent Adversarial Auditor with opposing KPI and Ed25519 Passkey signature SUCCEEDS
     let mut csprng = OsRng;
@@ -193,7 +193,7 @@ fn test_strict_steward_mode_routes_failure_to_err_place_without_claim_leak() {
         signature_hex: None,
         proof: None,
     });
-    assert!(missing_res.unwrap_err().contains("MISSING_PROOF_OF_EXECUTION"));
+    assert!(missing_res.unwrap_err().to_string().contains("MISSING_PROOF_OF_EXECUTION"));
     assert_eq!(kernel.active_claims.len(), 1);
 
     // 2. Submitting an explicit failed execution with CliExecutionProof routes cleanly to #Feature<SPEC_REJECTED>
@@ -250,6 +250,7 @@ fn test_strict_steward_mode_routes_failure_to_err_place_without_claim_leak() {
     });
     assert!(rej_single_pass
         .unwrap_err()
+        .to_string()
         .contains("TOTALITARIAN_PROOF_REJECTED"));
     kernel.abort_claim(claim2.task_id).expect("abort_claim restores token and escrow");
     assert_eq!(kernel.active_claims.len(), 0);

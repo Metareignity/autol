@@ -125,7 +125,7 @@ fn approvals_are_verified_counted_once_and_unlock_recall() {
 
     // The recalled actor receives no more work.
     k.inject_tokens("#Ticket<NEW>", 1).unwrap();
-    assert!(k.claim_task("worker").unwrap_err().contains("STEWARD_REVOKED"));
+    assert!(k.claim_task("worker").unwrap_err().to_string().contains("STEWARD_REVOKED"));
 
     // Approvals and the revocation replay.
     let mut replayed = LiveCloudKernel::new_live(CyberneticPetriNet::link(&parse_edl(EDL).unwrap()).unwrap(), None)

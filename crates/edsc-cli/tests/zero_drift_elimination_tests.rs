@@ -95,7 +95,7 @@ fn test_missing_proof_rejected_by_kernel() {
         "Kernel must reject task submission without proof"
     );
     assert!(
-        submit_res.unwrap_err().contains("MISSING_PROOF_OF_EXECUTION"),
+        submit_res.unwrap_err().to_string().contains("MISSING_PROOF_OF_EXECUTION"),
         "Error must explicitly cite missing proof of execution"
     );
 }

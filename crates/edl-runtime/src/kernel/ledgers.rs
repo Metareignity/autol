@@ -25,7 +25,11 @@ impl LiveCloudKernel {
     /// Erase cycle: removes up to `count` finished-work tokens from a terminal state, journaled
     /// so replay reproduces it. Ledgers and states that still feed a transition are refused
     /// (Evolution Charter: money and live work are never erased). Returns the number retired.
-    pub fn retire_tokens(&mut self, place_name: &str, count: u64) -> Result<u64, String> {
+    pub fn retire_tokens(&mut self, place_name: &str, count: u64) -> Result<u64, crate::RuntimeError> {
+        self.retire_tokens_inner(place_name, count).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn retire_tokens_inner(&mut self, place_name: &str, count: u64) -> Result<u64, String> {
         let pid = self
             .net
             .find_place_by_name(place_name)
@@ -53,7 +57,11 @@ impl LiveCloudKernel {
         Ok(retired)
     }
 
-    pub fn inject_tokens(&mut self, place_name: &str, count: u64) -> Result<u64, String> {
+    pub fn inject_tokens(&mut self, place_name: &str, count: u64) -> Result<u64, crate::RuntimeError> {
+        self.inject_tokens_inner(place_name, count).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn inject_tokens_inner(&mut self, place_name: &str, count: u64) -> Result<u64, String> {
         let pid = self
             .net
             .find_place_by_name(place_name)
@@ -132,13 +140,24 @@ impl LiveCloudKernel {
     /// Recognizes revenue from an external payment event (accounting only; balances move via
     /// the accompanying deposit or settlement).
     /// `live` is false for test-mode or simulated payments, which never count as revenue.
-    pub fn record_revenue(&mut self, amount: i128, source_event: &str, live: bool) -> Result<(), String> {
+    pub fn record_revenue(&mut self, amount: i128, source_event: &str, live: bool) -> Result<(), crate::RuntimeError> {
         self.record_revenue_attributed(amount, source_event, live, None)
     }
 
     /// [`Self::record_revenue`], attributed to the niche variant (`niche::variant`) whose work
     /// earned it, so variant solvency can be judged (Evolution Charter law 3).
     pub fn record_revenue_attributed(
+        &mut self,
+        amount: i128,
+        source_event: &str,
+        live: bool,
+        attribution: Option<&str>,
+    ) -> Result<(), crate::RuntimeError> {
+        self.record_revenue_attributed_inner(amount, source_event, live, attribution)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn record_revenue_attributed_inner(
         &mut self,
         amount: i128,
         source_event: &str,
@@ -167,7 +186,7 @@ impl LiveCloudKernel {
         ledger_name: &str,
         amount: i128,
         category: &str,
-    ) -> Result<i128, String> {
+    ) -> Result<i128, crate::RuntimeError> {
         self.charge_operating_cost_attributed(ledger_name, amount, category, None)
     }
 
@@ -179,12 +198,24 @@ impl LiveCloudKernel {
         amount: i128,
         category: &str,
         attribution: Option<&str>,
-    ) -> Result<i128, String> {
+    ) -> Result<i128, crate::RuntimeError> {
         self.charge_cost_with_evidence(ledger_name, amount, category, attribution, None)
     }
 
     /// [`Self::charge_operating_cost_attributed`] with the evidence that proves the cost.
     pub fn charge_cost_with_evidence(
+        &mut self,
+        ledger_name: &str,
+        amount: i128,
+        category: &str,
+        attribution: Option<&str>,
+        evidence: Option<crate::wal::CostEvidence>,
+    ) -> Result<i128, crate::RuntimeError> {
+        self.charge_cost_with_evidence_inner(ledger_name, amount, category, attribution, evidence)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn charge_cost_with_evidence_inner(
         &mut self,
         ledger_name: &str,
         amount: i128,
@@ -244,6 +275,17 @@ impl LiveCloudKernel {
         amount: i128,
         source_event: &str,
         live: bool,
+    ) -> Result<i128, crate::RuntimeError> {
+        self.debit_chargeback_inner(ledger_name, amount, source_event, live)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn debit_chargeback_inner(
+        &mut self,
+        ledger_name: &str,
+        amount: i128,
+        source_event: &str,
+        live: bool,
     ) -> Result<i128, String> {
         if amount <= 0 {
             return Err(format!("INVALID_DISPUTE_AMOUNT: Dispute amount must be positive, got {}", amount));
@@ -291,13 +333,18 @@ impl LiveCloudKernel {
     }
 
     /// Draws `amount` from a capacity ledger, refusing to go below its floor.
-    pub fn consume_resource(&mut self, ledger_name: &str, amount: i128) -> Result<i128, String> {
+    pub fn consume_resource(&mut self, ledger_name: &str, amount: i128) -> Result<i128, crate::RuntimeError> {
         self.consume_resource_attributed(ledger_name, amount, None)
     }
 
     /// Draws `amount` from a resource ledger on behalf of a variant (`niche::variant`), so a
     /// supplier's bill for that resource can later be split by who used it.
-    pub fn consume_resource_attributed(&mut self, ledger_name: &str, amount: i128, attribution: Option<&str>) -> Result<i128, String> {
+    pub fn consume_resource_attributed(&mut self, ledger_name: &str, amount: i128, attribution: Option<&str>) -> Result<i128, crate::RuntimeError> {
+        self.consume_resource_attributed_inner(ledger_name, amount, attribution)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn consume_resource_attributed_inner(&mut self, ledger_name: &str, amount: i128, attribution: Option<&str>) -> Result<i128, String> {
         let attribution = attribution.and_then(|k| self.known_variant(k));
         if amount < 0 {
             return Err(format!("NEGATIVE_RESOURCE_DRAW_REJECTED: {}", amount));
@@ -413,7 +460,7 @@ impl LiveCloudKernel {
         let evidence = crate::wal::CostEvidence { grade: bill.grade, reference: bill.reference.clone(), supplier: bill.supplier.clone() };
         for (k, amount) in split.iter().filter(|(_, a)| *a > 0) {
             self.charge_cost_with_evidence(&ledger, *amount, &category, k.as_deref(), Some(evidence.clone()))
-                .map_err(PrimitiveError::Kernel)?;
+                .map_err(|e| PrimitiveError::Kernel(e.to_string()))?;
         }
         Ok(CostOutcome::Booked(split))
     }
@@ -536,13 +583,23 @@ impl LiveCloudKernel {
         });
     }
 
-    pub fn deposit_capital(&mut self, ledger_name: &str, amount: i128) -> Result<i128, String> {
+    pub fn deposit_capital(&mut self, ledger_name: &str, amount: i128) -> Result<i128, crate::RuntimeError> {
         self.deposit_capital_with_source(ledger_name, amount, crate::vitals::CapitalSource::Unspecified)
     }
 
     /// Deposits capital and records where it came from, so owner funding is never mistaken
     /// for revenue in the vitals ledger.
     pub fn deposit_capital_with_source(
+        &mut self,
+        ledger_name: &str,
+        amount: i128,
+        source: crate::vitals::CapitalSource,
+    ) -> Result<i128, crate::RuntimeError> {
+        self.deposit_capital_with_source_inner(ledger_name, amount, source)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn deposit_capital_with_source_inner(
         &mut self,
         ledger_name: &str,
         amount: i128,
@@ -582,7 +639,11 @@ impl LiveCloudKernel {
 
     /// Deducts one daily payroll cycle across all unique active actors using their declared
     /// `wage_daily * shifts` from `ledger_name`, preserving the constitutional `floor`.
-    pub fn execute_daily_payroll(&mut self, ledger_name: &str) -> Result<i128, String> {
+    pub fn execute_daily_payroll(&mut self, ledger_name: &str) -> Result<i128, crate::RuntimeError> {
+        self.execute_daily_payroll_inner(ledger_name).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn execute_daily_payroll_inner(&mut self, ledger_name: &str) -> Result<i128, String> {
         let mut seen_actors = HashSet::new();
         let mut total_payroll: i128 = 0;
         let mut attribution: Vec<(String, i128)> = Vec::new();
@@ -649,7 +710,11 @@ impl LiveCloudKernel {
 
     /// Directly tunes a control register within its declared [min..max] bounds.
     /// Used by supervisory cybernetic governors.
-    pub fn set_register_value(&mut self, reg_name: &str, target_val: i128) -> Result<i128, String> {
+    pub fn set_register_value(&mut self, reg_name: &str, target_val: i128) -> Result<i128, crate::RuntimeError> {
+        self.set_register_value_inner(reg_name, target_val).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn set_register_value_inner(&mut self, reg_name: &str, target_val: i128) -> Result<i128, String> {
         let rid = self
             .net
             .find_register_by_name(reg_name)

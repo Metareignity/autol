@@ -55,7 +55,9 @@ fn execute_atomic(
     passed: bool,
 ) -> Result<(), String> {
     let receipt = kernel.try_lock_and_dispatch(tid)?;
-    kernel.commit_transition_completion(&receipt, passed, 0.1)
+    kernel
+        .commit_transition_completion(&receipt, passed, 0.1)
+        .map_err(|e| e.to_string())
 }
 
 fn set_ledger(kernel: &mut LiveCloudKernel, name: &str, val: i128) {

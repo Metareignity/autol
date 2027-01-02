@@ -57,7 +57,7 @@ fn test_alphabet_inc_unmediated_steward_action_hard_fails() {
     // -------------------------------------------------------------------------
     let res_unsigned = kernel.try_lock_and_dispatch(tid);
     assert!(res_unsigned.is_err(), "Unsigned steward action MUST fail");
-    let err_msg = res_unsigned.err().unwrap();
+    let err_msg = res_unsigned.err().unwrap().to_string();
     assert!(
         err_msg.contains("STRICT_STEWARD_VIOLATION"),
         "Must fail with STRICT_STEWARD_VIOLATION, got: {}",
@@ -77,7 +77,7 @@ fn test_alphabet_inc_unmediated_steward_action_hard_fails() {
         res_no_card.is_err(),
         "Steward action without card MUST fail"
     );
-    let err_msg_no_card = res_no_card.err().unwrap();
+    let err_msg_no_card = res_no_card.err().unwrap().to_string();
     assert!(
         err_msg_no_card.contains("CRYPTOGRAPHIC_STEWARD_REQUIRED"),
         "Must fail with CRYPTOGRAPHIC_STEWARD_REQUIRED, got: {}",
@@ -100,7 +100,7 @@ fn test_alphabet_inc_unmediated_steward_action_hard_fails() {
 
     let res_forged = kernel.try_lock_and_dispatch_signed(tid, Some(&card), Some(&forged_signature));
     assert!(res_forged.is_err(), "Forged signature MUST fail");
-    let err_msg_forged = res_forged.err().unwrap();
+    let err_msg_forged = res_forged.err().unwrap().to_string();
     assert!(
         err_msg_forged.contains("CRYPTOGRAPHIC_SIGNATURE_FAILED"),
         "Must fail with CRYPTOGRAPHIC_SIGNATURE_FAILED, got: {}",
@@ -120,7 +120,7 @@ fn test_alphabet_inc_unmediated_steward_action_hard_fails() {
     let res_rejected =
         kernel.try_lock_and_dispatch_signed(tid, Some(&rejected_card), Some(&rejected_sig));
     assert!(res_rejected.is_err(), "Rejected card MUST fail transition");
-    let err_msg_rejected = res_rejected.err().unwrap();
+    let err_msg_rejected = res_rejected.err().unwrap().to_string();
     assert!(
         err_msg_rejected.contains("STEWARD_REJECTED"),
         "Must fail with STEWARD_REJECTED, got: {}",
@@ -200,7 +200,7 @@ fn test_alphabet_inc_wasm_solvency_trap_blocks_insolvent_spend() {
         res.is_err(),
         "Spend breaching constitutional floor MUST be trapped by Wasm"
     );
-    let err_msg = res.err().unwrap();
+    let err_msg = res.err().unwrap().to_string();
     assert!(
         err_msg.contains("WASM_TRAP_01") || err_msg.contains("Solvency Floor Breached"),
         "Must be hard-trapped by Wasm, got: {}",
@@ -273,7 +273,7 @@ fn test_alphabet_inc_inhibitor_freezes_software_deployment_during_incident() {
         res_blocked.is_err(),
         "Software deployment MUST be frozen during platform incident"
     );
-    let err_msg = res_blocked.err().unwrap();
+    let err_msg = res_blocked.err().unwrap().to_string();
     assert!(
         err_msg.contains("inhibited by place #PlatformIncident<ACTIVE>"),
         "Must be inhibited by outage place, got: {}",
@@ -307,7 +307,7 @@ fn test_alphabet_inc_unclaimed_task_submission_rejected_by_membrane() {
         res.is_err(),
         "Submission without active lease MUST be rejected"
     );
-    let err_msg = res.err().unwrap();
+    let err_msg = res.err().unwrap().to_string();
     assert!(
         err_msg.contains("Invalid or expired") || err_msg.contains("not found or expired"),
         "Must fail with expired/invalid claim lease, got: {}",
@@ -439,7 +439,7 @@ fn test_alphabet_inc_decision_card_replay_attack_prevention() {
         res_replay.is_err(),
         "Replayed decision card MUST be rejected"
     );
-    let err_msg = res_replay.err().unwrap();
+    let err_msg = res_replay.err().unwrap().to_string();
     assert!(
         err_msg.contains("REPLAY_ATTACK_DETECTED"),
         "Must fail with REPLAY_ATTACK_DETECTED, got: {}",
@@ -462,7 +462,7 @@ fn test_alphabet_inc_decision_card_replay_attack_prevention() {
         res_expired.is_err(),
         "Expired decision card MUST be rejected"
     );
-    let err_expired = res_expired.err().unwrap();
+    let err_expired = res_expired.err().unwrap().to_string();
     assert!(
         err_expired.contains("DECISION_CARD_EXPIRED"),
         "Must fail with DECISION_CARD_EXPIRED, got: {}",

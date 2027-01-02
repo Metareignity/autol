@@ -106,7 +106,11 @@ impl MarketSim {
     }
 
     /// Runs day `day`: demand, routing, outcomes, money, segment dynamics, then the selection pass.
-    pub fn run_day(&mut self, k: &mut LiveCloudKernel, day: u64, cfg: &PassConfig) -> Result<DayReport, String> {
+    pub fn run_day(&mut self, k: &mut LiveCloudKernel, day: u64, cfg: &PassConfig) -> Result<DayReport, crate::RuntimeError> {
+        self.run_day_inner(k, day, cfg).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn run_day_inner(&mut self, k: &mut LiveCloudKernel, day: u64, cfg: &PassConfig) -> Result<DayReport, String> {
         for shock in &self.shocks {
             match shock {
                 Shock::Degrade { day: d, variant, pass_pct } if *d == day => {

@@ -46,7 +46,7 @@ fn capacity_is_consumed_until_exhausted() {
         assert_eq!(k.consume_resource(&codex, 1).expect("draw"), left);
     }
     let err = k.consume_resource(&codex, 1).expect_err("exhausted");
-    assert!(err.contains("RESOURCE_EXHAUSTED"), "{err}");
+    assert!(err.to_string().contains("RESOURCE_EXHAUSTED"), "{err}");
     assert_eq!(k.vitals.resource_window(k.clock_sec as u64, 1).get(&codex), Some(&3));
     assert_eq!(k.resource_headroom(&ai_capacity_ledger("claude")), None, "undeclared = untracked");
 }

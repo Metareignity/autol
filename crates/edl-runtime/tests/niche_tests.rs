@@ -45,7 +45,7 @@ fn run_all(k: &mut LiveCloudKernel, passed: impl Fn(&str) -> bool) {
         assert_eq!(pending.len(), 1, "exactly one variant is offered at a time");
         let tid = edl_ir::TransitionId(pending[0].transition_id);
         let other = k.net.transitions.iter().find(|t| t.name.contains("#Ticket<NEW>") && t.id != tid).unwrap().id;
-        assert!(k.try_lock_and_dispatch(other).unwrap_err().contains("NICHE_ROUTING"));
+        assert!(k.try_lock_and_dispatch(other).unwrap_err().to_string().contains("NICHE_ROUTING"));
         let receipt = k.try_lock_and_dispatch(tid).expect("selected variant dispatches");
         let ok = passed(pending[0].ok_place.as_deref().unwrap_or(""));
         let now = k.clock_sec;

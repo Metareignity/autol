@@ -90,7 +90,7 @@ fn leases_renewals_and_runway_follow_the_declared_policy() {
     assert_eq!(k.default_lease_sec(), 900.0);
     let claim = k.claim_task("bot").unwrap();
     assert_eq!(claim.ttl_sec, 900.0, "declared lease (above the 60 s SLA)");
-    assert!(k.renew_claim(claim.task_id, "bot").unwrap_err().starts_with("CLAIM_RENEWAL_LIMIT"), "renewals: 0");
+    assert!(k.renew_claim(claim.task_id, "bot").unwrap_err().to_string().starts_with("CLAIM_RENEWAL_LIMIT"), "renewals: 0");
     // Runway reads the ledger declared `role: operating` ($Reserve: 100 at 10/day), not "Treasury".
     assert!((k.calculate_solvency_runway_days() - 10.0).abs() < 1e-6, "{}", k.calculate_solvency_runway_days());
 }

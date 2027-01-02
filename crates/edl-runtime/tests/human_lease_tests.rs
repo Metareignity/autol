@@ -53,7 +53,7 @@ fn holder_can_renew_a_limited_number_of_times() {
     t += 60.0;
     at(&mut k, t);
     let err = k.renew_claim(claim.task_id, HUMAN).expect_err("hoarding beyond the cap is refused");
-    assert!(err.contains("CLAIM_RENEWAL_LIMIT"), "{err}");
+    assert!(err.to_string().contains("CLAIM_RENEWAL_LIMIT"), "{err}");
 
     // Held at most (1 + MAX_CLAIM_RENEWALS) x SLA: then it is reaped.
     at(&mut k, t + SLA);
@@ -65,9 +65,9 @@ fn only_the_holder_can_renew_a_live_lease() {
     let mut k = kernel_with_work_order();
     let claim = k.claim_task(HUMAN).expect("claim");
     let err = k.renew_claim(claim.task_id, "someone_else").expect_err("not the holder");
-    assert!(err.contains("CLAIM_NOT_OWNED"), "{err}");
+    assert!(err.to_string().contains("CLAIM_NOT_OWNED"), "{err}");
 
     at(&mut k, claim.leased_at_sec + SLA + 1.0);
     let err = k.renew_claim(claim.task_id, HUMAN).expect_err("expired lease cannot be revived");
-    assert!(err.contains("CLAIM_NOT_ACTIVE"), "{err}");
+    assert!(err.to_string().contains("CLAIM_NOT_ACTIVE"), "{err}");
 }

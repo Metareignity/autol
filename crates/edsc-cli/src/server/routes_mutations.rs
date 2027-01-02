@@ -31,7 +31,7 @@ pub(super) fn try_route_mutations_and_grpc(
                     let mut k = write_lock(kernel);
                     match k.claim_task(&claim_req.actor_name) {
                         Ok(claim) => to_json(200, json!({ "status": "CLAIMED", "claim": claim })),
-                        Err(e) => to_json(409, json!({ "error": e })),
+                        Err(e) => to_json(409, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(
@@ -55,7 +55,7 @@ pub(super) fn try_route_mutations_and_grpc(
                                 "max_renewals": edl_runtime::kernel::MAX_CLAIM_RENEWALS,
                             }),
                         ),
-                        Err(e) => to_json(409, json!({ "error": e })),
+                        Err(e) => to_json(409, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(400, json!({ "error": format!("Invalid JSON request: {}", e) })),
@@ -75,7 +75,7 @@ pub(super) fn try_route_mutations_and_grpc(
                             t.record_task_completion(&actor_name, latency_sec, k.clock_sec);
                             to_json(200, json!({ "status": "COMMITTED" }))
                         }
-                        Err(e) => to_json(422, json!({ "error": e })),
+                        Err(e) => to_json(422, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(
@@ -117,7 +117,7 @@ pub(super) fn try_route_mutations_and_grpc(
             };
             let sig = match decode_hex_signature(sig_hex) {
                 Ok(s) => s,
-                Err(e) => return Some(to_json(400, json!({ "error": e }))),
+                Err(e) => return Some(to_json(400, json!({ "error": e.to_string() }))),
             };
             let mut k = write_lock(kernel);
             match k.approve(action, seat, &sig) {
@@ -196,13 +196,13 @@ pub(super) fn try_route_mutations_and_grpc(
                                                 "card_id": sign_req.card.card_id,
                                             }),
                                         ),
-                                        Err(e) => to_json(500, json!({ "error": e })),
+                                        Err(e) => to_json(500, json!({ "error": e.to_string() })),
                                     }
                                 }
-                                Err(e) => to_json(403, json!({ "error": e })),
+                                Err(e) => to_json(403, json!({ "error": e.to_string() })),
                             }
                         }
-                        Err(e) => to_json(400, json!({ "error": e })),
+                        Err(e) => to_json(400, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(
@@ -234,7 +234,7 @@ pub(super) fn try_route_mutations_and_grpc(
                         "clock_sec": k.clock_sec,
                     }),
                 ),
-                Err(e) => to_json(500, json!({ "error": e })),
+                Err(e) => to_json(500, json!({ "error": e.to_string() })),
             }
         }
 
@@ -269,7 +269,7 @@ pub(super) fn try_route_mutations_and_grpc(
                                 "current_count": new_count,
                             }),
                         ),
-                        Err(e) => to_json(422, json!({ "error": e })),
+                        Err(e) => to_json(422, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(
@@ -335,7 +335,7 @@ pub(super) fn try_route_mutations_and_grpc(
                                 "new_balance": new_bal,
                             }),
                         ),
-                        Err(e) => to_json(422, json!({ "error": e })),
+                        Err(e) => to_json(422, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(
@@ -375,7 +375,7 @@ pub(super) fn try_route_mutations_and_grpc(
                                 "clamped_value": clamped,
                             }),
                         ),
-                        Err(e) => to_json(422, json!({ "error": e })),
+                        Err(e) => to_json(422, json!({ "error": e.to_string() })),
                     }
                 }
                 Err(e) => to_json(
@@ -533,7 +533,7 @@ pub(super) fn try_route_mutations_and_grpc(
                             accepted: false,
                             sequence_number: 0,
                             status: "REJECTED".to_string(),
-                            error_message: e,
+                            error_message: e.to_string(),
                         }),
                     }
                 },

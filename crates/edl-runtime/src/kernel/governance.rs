@@ -238,7 +238,11 @@ impl LiveCloudKernel {
         self.steward_keys.insert(actor_name.to_string(), key);
     }
 
-    pub fn advance_clock(&mut self, new_clock_sec: f64) -> Result<(), String> {
+    pub fn advance_clock(&mut self, new_clock_sec: f64) -> Result<(), crate::RuntimeError> {
+        self.advance_clock_inner(new_clock_sec).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn advance_clock_inner(&mut self, new_clock_sec: f64) -> Result<(), String> {
         if new_clock_sec < self.clock_sec {
             return Err(format!(
                 "CLOCK_ROLLBACK_REJECTED: Cannot roll kernel clock backward from {} to {}",

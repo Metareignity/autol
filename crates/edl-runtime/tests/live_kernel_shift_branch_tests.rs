@@ -67,6 +67,7 @@ fn test_live_kernel_inhibitor_and_shift_capacity() {
     );
     assert!(res_inhibited
         .unwrap_err()
+        .to_string()
         .contains("Transition is inhibited"));
 
     // Clear active alert
@@ -91,6 +92,7 @@ fn test_live_kernel_inhibitor_and_shift_capacity() {
     );
     assert!(res_capacity
         .unwrap_err()
+        .to_string()
         .contains("capacity saturated (1/1 active across 3 shifts)"));
 
     // Commit completion of first dispatch

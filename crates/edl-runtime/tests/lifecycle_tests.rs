@@ -94,9 +94,9 @@ fn a_deprecated_workflow_drains_but_takes_no_new_work() {
     let deprecated = V1.replace("    #Order<OPEN> -> #Ticket<NEW>", "    !deprecate #Ticket\n    #Order<OPEN> -> #Ticket<NEW>");
     k.hot_swap_topology(net(&deprecated)).expect("deprecation swaps in");
 
-    assert!(k.inject_tokens("#Ticket<NEW>", 1).unwrap_err().contains("DEPRECATED_INTAKE"));
+    assert!(k.inject_tokens("#Ticket<NEW>", 1).unwrap_err().to_string().contains("DEPRECATED_INTAKE"));
     let intake = transition(&k, "#Order<OPEN>");
-    assert!(k.try_lock_and_dispatch(intake).unwrap_err().contains("DEPRECATED_INTAKE"));
+    assert!(k.try_lock_and_dispatch(intake).unwrap_err().to_string().contains("DEPRECATED_INTAKE"));
     assert!(k.list_pending_tasks().iter().all(|t| t.transition_id != intake.0), "intake is not scheduled");
 
     // In-flight tickets still finish.
@@ -113,7 +113,7 @@ fn a_swap_that_would_strand_work_is_refused_and_a_declared_migration_moves_it() 
 
     let mut k = kernel_with_work();
     let err = k.hot_swap_topology(net(&removes_new)).unwrap_err();
-    assert!(err.contains("#Ticket<NEW> (2 in flight)"), "{err}");
+    assert!(err.to_string().contains("#Ticket<NEW> (2 in flight)"), "{err}");
     assert_eq!(count(&k, "#Ticket<NEW>"), 2, "refused swap changes nothing");
 
     let migrated = removes_new.replace(

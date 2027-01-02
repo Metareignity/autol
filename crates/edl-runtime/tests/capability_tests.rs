@@ -82,6 +82,7 @@ fn kernel_refuses_a_claim_by_an_actor_missing_a_capability() {
     let mut k = LiveCloudKernel::new_live(net, None);
     k.inject_tokens("#Ticket<NEW>", 1).unwrap();
     let err = k.claim_task("triager").expect_err("claim must be refused");
+    let err = err.to_string();
     assert!(err.starts_with("CAPABILITY_MISSING"), "{err}");
     assert!(err.contains("lacks [billing]"), "{err}");
 

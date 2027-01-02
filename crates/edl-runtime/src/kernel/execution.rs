@@ -14,11 +14,21 @@ impl LiveCloudKernel {
     pub fn try_lock_and_dispatch(
         &mut self,
         transition_id: TransitionId,
-    ) -> Result<DispatchReceipt, String> {
+    ) -> Result<DispatchReceipt, crate::RuntimeError> {
         self.try_lock_and_dispatch_signed(transition_id, None, None)
     }
 
     pub fn try_lock_and_dispatch_signed(
+        &mut self,
+        transition_id: TransitionId,
+        decision_card: Option<&edl_drivers::HumanDecisionCard>,
+        signature_bytes: Option<&[u8; 64]>,
+    ) -> Result<DispatchReceipt, crate::RuntimeError> {
+        self.try_lock_and_dispatch_signed_inner(transition_id, decision_card, signature_bytes)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn try_lock_and_dispatch_signed_inner(
         &mut self,
         transition_id: TransitionId,
         decision_card: Option<&edl_drivers::HumanDecisionCard>,
@@ -438,7 +448,7 @@ impl LiveCloudKernel {
         tasks
     }
 
-    pub fn claim_task(&mut self, actor_name: &str) -> Result<TaskClaim, String> {
+    pub fn claim_task(&mut self, actor_name: &str) -> Result<TaskClaim, crate::RuntimeError> {
         let lease = self.default_lease_sec();
         self.claim_task_with_ttl(actor_name, lease)
     }
@@ -447,8 +457,9 @@ impl LiveCloudKernel {
         &mut self,
         actor_name: &str,
         ttl_sec: f64,
-    ) -> Result<TaskClaim, String> {
+    ) -> Result<TaskClaim, crate::RuntimeError> {
         self.claim_task_inner(actor_name, None, ttl_sec)
+            .map_err(crate::RuntimeError::Domain)
     }
 
     /// Claims a specific priority-selected pending transition assigned to `actor_name`,
@@ -457,9 +468,10 @@ impl LiveCloudKernel {
         &mut self,
         actor_name: &str,
         transition_id: u32,
-    ) -> Result<TaskClaim, String> {
+    ) -> Result<TaskClaim, crate::RuntimeError> {
         let lease = self.default_lease_sec();
         self.claim_task_inner(actor_name, Some(transition_id), lease)
+            .map_err(crate::RuntimeError::Domain)
     }
 
     fn claim_task_inner(
@@ -507,7 +519,11 @@ impl LiveCloudKernel {
 
     /// Renews a live lease for its holder, restarting the lease clock. Refused for other actors,
     /// for expired or unknown claims, and after [`MAX_CLAIM_RENEWALS`] renewals.
-    pub fn renew_claim(&mut self, task_id: u64, actor_name: &str) -> Result<TaskClaim, String> {
+    pub fn renew_claim(&mut self, task_id: u64, actor_name: &str) -> Result<TaskClaim, crate::RuntimeError> {
+        self.renew_claim_inner(task_id, actor_name).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn renew_claim_inner(&mut self, task_id: u64, actor_name: &str) -> Result<TaskClaim, String> {
         self.reap_expired_claims();
         let active = &self.active_claims;
         self.claim_renewals.retain(|id, _| active.contains_key(id));
@@ -556,7 +572,11 @@ impl LiveCloudKernel {
         expired
     }
 
-    pub fn submit_task(&mut self, submission: TaskSubmission) -> Result<(), String> {
+    pub fn submit_task(&mut self, submission: TaskSubmission) -> Result<(), crate::RuntimeError> {
+        self.submit_task_inner(submission).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn submit_task_inner(&mut self, submission: TaskSubmission) -> Result<(), String> {
         self.reap_expired_claims();
         let (claim, receipt) = self
             .active_claims
@@ -739,7 +759,8 @@ impl LiveCloudKernel {
                 timestamp_sec: ts,
             });
         }
-        self.commit_transition_completion(&receipt, approve, latency).map_err(PrimitiveError::Kernel)
+        self.commit_transition_completion(&receipt, approve, latency)
+            .map_err(|e| PrimitiveError::Kernel(e.to_string()))
     }
 
     pub fn commit_transition_completion(
@@ -747,11 +768,22 @@ impl LiveCloudKernel {
         receipt: &DispatchReceipt,
         passed: bool,
         latency_sec: f64,
-    ) -> Result<(), String> {
+    ) -> Result<(), crate::RuntimeError> {
         self.commit_transition_completion_with_target(receipt, passed, latency_sec, None)
     }
 
     pub fn commit_transition_completion_with_target(
+        &mut self,
+        receipt: &DispatchReceipt,
+        passed: bool,
+        latency_sec: f64,
+        revocation_target: Option<&str>,
+    ) -> Result<(), crate::RuntimeError> {
+        self.commit_transition_completion_with_target_inner(receipt, passed, latency_sec, revocation_target)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn commit_transition_completion_with_target_inner(
         &mut self,
         receipt: &DispatchReceipt,
         passed: bool,
@@ -931,7 +963,11 @@ impl LiveCloudKernel {
     }
 
     /// Atomically removes an active claim by `task_id` and rolls back its token and escrow.
-    pub fn abort_claim(&mut self, task_id: u64) -> Result<(), String> {
+    pub fn abort_claim(&mut self, task_id: u64) -> Result<(), crate::RuntimeError> {
+        self.abort_claim_inner(task_id).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn abort_claim_inner(&mut self, task_id: u64) -> Result<(), String> {
         let (_claim, receipt) = self
             .active_claims
             .remove(&task_id)
@@ -940,7 +976,11 @@ impl LiveCloudKernel {
         Ok(())
     }
 
-    pub fn apply_operational_burn(&mut self, dt_sec: f64) -> Result<(), String> {
+    pub fn apply_operational_burn(&mut self, dt_sec: f64) -> Result<(), crate::RuntimeError> {
+        self.apply_operational_burn_inner(dt_sec).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn apply_operational_burn_inner(&mut self, dt_sec: f64) -> Result<(), String> {
         self.clock_sec += dt_sec;
         self.reap_expired_claims();
         for scaler in self.role_autoscalers.values_mut() {
@@ -1008,7 +1048,11 @@ impl LiveCloudKernel {
         Ok(true)
     }
 
-    pub fn run_autonomous_cycle(&mut self, max_dispatches: usize) -> Result<usize, String> {
+    pub fn run_autonomous_cycle(&mut self, max_dispatches: usize) -> Result<usize, crate::RuntimeError> {
+        self.run_autonomous_cycle_inner(max_dispatches).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn run_autonomous_cycle_inner(&mut self, max_dispatches: usize) -> Result<usize, String> {
         self.reap_expired_claims();
         let mut dispatched_count = 0;
 
@@ -1033,6 +1077,14 @@ impl LiveCloudKernel {
     /// Sharded parallel cycle executing independent transition partitions (holon shards)
     /// identified via Bernstein disjointness analysis.
     pub fn run_partitioned_concurrent_cycle(
+        &mut self,
+        max_dispatches_per_group: usize,
+    ) -> Result<usize, crate::RuntimeError> {
+        self.run_partitioned_concurrent_cycle_inner(max_dispatches_per_group)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn run_partitioned_concurrent_cycle_inner(
         &mut self,
         max_dispatches_per_group: usize,
     ) -> Result<usize, String> {
@@ -1095,7 +1147,11 @@ impl LiveCloudKernel {
         Some(val)
     }
 
-    pub fn run_live_controller_tick(&mut self, controller_id: u32) -> Result<i128, String> {
+    pub fn run_live_controller_tick(&mut self, controller_id: u32) -> Result<i128, crate::RuntimeError> {
+        self.run_live_controller_tick_inner(controller_id).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn run_live_controller_tick_inner(&mut self, controller_id: u32) -> Result<i128, String> {
         let ctrl = self
             .net
             .controllers

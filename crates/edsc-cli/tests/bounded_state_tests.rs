@@ -128,5 +128,5 @@ fn executed_decision_cards_with_an_expiry_are_forgotten_once_expired() {
     let sig = board.sign(&card.signing_payload()).to_bytes();
     k.inject_tokens("#Card<OPEN>", 1).unwrap();
     let err = k.try_lock_and_dispatch_signed(edl_ir::TransitionId(0), Some(&card), Some(&sig)).unwrap_err();
-    assert!(err.contains("DECISION_CARD_EXPIRED"), "a replay of the forgotten card is still refused: {err}");
+    assert!(err.to_string().contains("DECISION_CARD_EXPIRED"), "a replay of the forgotten card is still refused: {err}");
 }

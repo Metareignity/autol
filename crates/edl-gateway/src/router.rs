@@ -52,6 +52,12 @@ impl From<GatewayError> for String {
     }
 }
 
+impl From<edl_runtime::RuntimeError> for GatewayError {
+    fn from(e: edl_runtime::RuntimeError) -> Self {
+        GatewayError::Domain(e.to_string())
+    }
+}
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DepartmentReportChannel {

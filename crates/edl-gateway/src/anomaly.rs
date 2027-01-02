@@ -226,7 +226,7 @@ impl DynamicFailureResolver {
                 .contains_key(&fp);
             // Into the design's `anomaly` channel; without one the incident is only recorded here.
             if let (false, false, Some(place)) = (has_playbook, already_captured, k.channel_places("anomaly").into_iter().next()) {
-                k.inject_tokens(&place, 1).map_err(AnomalyError::KernelError)?;
+                k.inject_tokens(&place, 1).map_err(|e| AnomalyError::KernelError(e.to_string()))?;
             }
             k.clock_sec
         };
@@ -382,9 +382,9 @@ impl DynamicFailureResolver {
                 .ok_or_else(|| AnomalyError::MissingTransition("channel anomaly_escalated".into(), "(no declared transition)".into()))?;
             let receipt = k
                 .try_lock_and_dispatch_signed(esc_tid, Some(card), Some(sig))
-                .map_err(AnomalyError::KernelError)?;
+                .map_err(|e| AnomalyError::KernelError(e.to_string()))?;
             k.commit_transition_completion(&receipt, true, 0.1)
-                .map_err(AnomalyError::KernelError)?;
+                .map_err(|e| AnomalyError::KernelError(e.to_string()))?;
             incident.status = ResolutionStatus::VerifiedResolved;
             self.save_incident(&incident)?;
             self.save_playbook(DynamicPlaybook {
@@ -544,10 +544,10 @@ impl DynamicFailureResolver {
     ) -> Result<bool, AnomalyError> {
         let receipt = kernel
             .try_lock_and_dispatch(tid)
-            .map_err(AnomalyError::KernelError)?;
+            .map_err(|e| AnomalyError::KernelError(e.to_string()))?;
         kernel
             .commit_transition_completion(&receipt, passed, 0.1)
-            .map_err(AnomalyError::KernelError)?;
+            .map_err(|e| AnomalyError::KernelError(e.to_string()))?;
         Ok(passed)
     }
 }

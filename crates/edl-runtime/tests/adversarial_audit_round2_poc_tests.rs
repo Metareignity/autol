@@ -80,7 +80,7 @@ fn test_poc_steward_spend_limit_evasion() {
         dispatch_res.is_err(),
         "Steward authorized $100 but kernel dispatched and locked $50,000,000!"
     );
-    let err_msg = dispatch_res.unwrap_err();
+    let err_msg = dispatch_res.unwrap_err().to_string();
     assert!(
         err_msg.contains("STEWARD_SPEND_LIMIT_EXCEEDED"),
         "Expected STEWARD_SPEND_LIMIT_EXCEEDED, got: {}",

@@ -237,7 +237,7 @@ fn test_gauntlet_concurrent_replay_attack_race_condition() {
                 let _ = k.commit_transition_completion(&receipt, true, 0.5);
             }
             Err(e) => {
-                if e.contains("REPLAY_ATTACK_DETECTED") {
+                if e.to_string().contains("REPLAY_ATTACK_DETECTED") {
                     replay_rejections += 1;
                 }
             }

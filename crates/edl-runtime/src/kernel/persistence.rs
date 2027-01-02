@@ -71,6 +71,15 @@ impl LiveCloudKernel {
         engine: std::sync::Arc<edl_storage::StorageEngine>,
         net: CyberneticPetriNet,
         wasm_guard: Option<WasmConstitutionEngine>,
+    ) -> Result<Self, crate::RuntimeError> {
+        Self::recover_from_storage_inner(engine, net, wasm_guard)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn recover_from_storage_inner(
+        engine: std::sync::Arc<edl_storage::StorageEngine>,
+        net: CyberneticPetriNet,
+        wasm_guard: Option<WasmConstitutionEngine>,
     ) -> Result<Self, String> {
         let mut kernel = Self::new(net, wasm_guard).with_storage_engine(engine.clone());
         if let Ok(Some(bytes)) = engine.get(b"checkpoint:latest") {
@@ -104,7 +113,11 @@ impl LiveCloudKernel {
         checkpoint
     }
 
-    pub fn hot_swap_topology(&mut self, mut new_net: CyberneticPetriNet) -> Result<String, String> {
+    pub fn hot_swap_topology(&mut self, new_net: CyberneticPetriNet) -> Result<String, crate::RuntimeError> {
+        self.hot_swap_topology_inner(new_net).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn hot_swap_topology_inner(&mut self, mut new_net: CyberneticPetriNet) -> Result<String, String> {
         // 0. Precondition: Zero active in-flight claims
         self.reap_expired_claims();
         if !self.active_claims.is_empty() {
@@ -276,12 +289,16 @@ impl LiveCloudKernel {
             .map_err(|e| crate::error::RuntimeError::ConstitutionalViolation(e.to_string()))?;
         let state_root = self
             .hot_swap_topology(bundle.net.clone())
-            .map_err(crate::error::RuntimeError::HotSwapRejected)?;
+            .map_err(|e| crate::error::RuntimeError::HotSwapRejected(e.to_string()))?;
         self.wasm_guard = Some(compiled_guard);
         Ok(state_root)
     }
 
-    pub fn apply_merkle_checkpoint(&mut self, cp: &MerkleCheckpoint) -> Result<(), String> {
+    pub fn apply_merkle_checkpoint(&mut self, cp: &MerkleCheckpoint) -> Result<(), crate::RuntimeError> {
+        self.apply_merkle_checkpoint_inner(cp).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn apply_merkle_checkpoint_inner(&mut self, cp: &MerkleCheckpoint) -> Result<(), String> {
         self.clock_sec = cp.timestamp_sec as f64;
         self.last_checkpoint_seq = cp.checkpoint_seq;
         // The checkpoint covers records up to and including `checkpoint_seq`; the next record
@@ -330,7 +347,11 @@ impl LiveCloudKernel {
 
     /// Applies one committed Raft-replicated WAL record on a follower replica idempotently,
     /// advancing vitals, state, clock, and follower WAL sequence cleanly.
-    pub fn apply_replicated_record(&mut self, record: &WalRecord) -> Result<(), String> {
+    pub fn apply_replicated_record(&mut self, record: &WalRecord) -> Result<(), crate::RuntimeError> {
+        self.apply_replicated_record_inner(record).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn apply_replicated_record_inner(&mut self, record: &WalRecord) -> Result<(), String> {
         let seq = record.seq();
         if seq <= self.last_checkpoint_seq || seq < self.wal.next_seq {
             return Ok(());
@@ -342,7 +363,11 @@ impl LiveCloudKernel {
 
     /// Installs a compacted leader checkpoint snapshot on a lagging follower replica and
     /// clears stale WAL entries below the snapshot boundary.
-    pub fn apply_snapshot_checkpoint(&mut self, cp: &MerkleCheckpoint) -> Result<(), String> {
+    pub fn apply_snapshot_checkpoint(&mut self, cp: &MerkleCheckpoint) -> Result<(), crate::RuntimeError> {
+        self.apply_snapshot_checkpoint_inner(cp).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn apply_snapshot_checkpoint_inner(&mut self, cp: &MerkleCheckpoint) -> Result<(), String> {
         if cp.checkpoint_seq <= self.last_checkpoint_seq {
             return Ok(());
         }
@@ -419,7 +444,11 @@ impl LiveCloudKernel {
         recovered
     }
 
-    pub fn replay_wal_record(&mut self, record: &WalRecord) -> Result<(), String> {
+    pub fn replay_wal_record(&mut self, record: &WalRecord) -> Result<(), crate::RuntimeError> {
+        self.replay_wal_record_inner(record).map_err(crate::RuntimeError::Domain)
+    }
+
+    fn replay_wal_record_inner(&mut self, record: &WalRecord) -> Result<(), String> {
         let (record_seq, timestamp) = match record {
             WalRecord::TokenLocked {
                 seq, timestamp_sec, ..
@@ -702,6 +731,15 @@ impl LiveCloudKernel {
     }
 
     pub fn recover_from_disk(
+        self,
+        checkpoint_path: Option<&std::path::Path>,
+        wal_path: Option<&std::path::Path>,
+    ) -> Result<Self, crate::RuntimeError> {
+        self.recover_from_disk_inner(checkpoint_path, wal_path)
+            .map_err(crate::RuntimeError::Domain)
+    }
+
+    fn recover_from_disk_inner(
         mut self,
         checkpoint_path: Option<&std::path::Path>,
         wal_path: Option<&std::path::Path>,
