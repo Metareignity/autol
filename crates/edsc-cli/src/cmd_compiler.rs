@@ -63,6 +63,7 @@ pub(crate) fn handle_compiler_cmd(cmd: Commands) -> Option<Commands> {
             );
             match load_and_verify(&file) {
                 Ok((ast, net)) => {
+                    let sim_start = std::time::Instant::now();
                     let summary = if !net.controllers.is_empty() {
                         run_cybernetic_monte_carlo(&net, runs, days)
                     } else {
@@ -71,6 +72,7 @@ pub(crate) fn handle_compiler_cmd(cmd: Commands) -> Option<Commands> {
                         let watch = net.ledger_with_role(edl_ast::LedgerRole::Operating);
                         edl_kernel::sim::run_monte_carlo_watching(&flat_net, watch.as_deref(), runs, days, &reg_values)
                     };
+                    let elapsed_wall_time_ms = sim_start.elapsed().as_millis();
 
                     println!("\n=== SIMULATION RESULTS ===");
                     println!("Timelines Executed:     {}", summary.total_runs);
@@ -87,7 +89,7 @@ pub(crate) fn handle_compiler_cmd(cmd: Commands) -> Option<Commands> {
                     );
                     println!(
                         "Elapsed Wall Time:      {} ms",
-                        summary.elapsed_wall_time_ms
+                        elapsed_wall_time_ms
                     );
 
                     if summary.survival_rate_pct < 100.0 {

@@ -8,7 +8,6 @@ use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
-use std::time::Instant;
 
 #[derive(Debug, Clone)]
 pub enum SimEventKind {
@@ -518,7 +517,6 @@ pub fn run_cybernetic_monte_carlo(
     runs: usize,
     days: f64,
 ) -> MonteCarloSummary {
-    let start_wall = Instant::now();
     let config = SimulationConfig {
         max_time_sec: days * 86400.0,
         max_steps: 10_000,
@@ -545,7 +543,6 @@ pub fn run_cybernetic_monte_carlo(
 
     summarize_monte_carlo(
         runs,
-        start_wall,
         &results,
         |res| res.solvency_breached,
         |res| res.completed_transitions,

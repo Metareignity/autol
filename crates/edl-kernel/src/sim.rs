@@ -2,7 +2,6 @@ use crate::stepper::{execute_petri_net, SimulationConfig, SimulationResult};
 use edl_ir::*;
 use rand::SeedableRng;
 use rayon::prelude::*;
-use std::time::Instant;
 
 #[derive(Debug, Clone)]
 pub struct MonteCarloSummary {
@@ -13,7 +12,6 @@ pub struct MonteCarloSummary {
     pub min_ending_treasury: i128,
     pub max_ending_treasury: i128,
     pub total_completed_transitions: u64,
-    pub elapsed_wall_time_ms: u128,
 }
 
 /// Monte Carlo over the flat net, watching the first declared ledger.
@@ -34,7 +32,6 @@ pub fn run_monte_carlo_watching(
     days: f64,
     reg_values: &[i128],
 ) -> MonteCarloSummary {
-    let start_wall = Instant::now();
     let config = SimulationConfig {
         max_time_sec: days * 86400.0,
         max_steps: 10_000,
@@ -60,7 +57,6 @@ pub fn run_monte_carlo_watching(
 
     summarize_monte_carlo(
         runs,
-        start_wall,
         &results,
         |res| res.solvency_breached,
         |res| res.completed_transitions,
@@ -76,7 +72,6 @@ pub fn run_monte_carlo_watching(
 
 pub(crate) fn summarize_monte_carlo<R>(
     runs: usize,
-    start_wall: Instant,
     results: &[R],
     breached: impl Fn(&R) -> bool,
     completed: impl Fn(&R) -> u64,
@@ -106,7 +101,6 @@ pub(crate) fn summarize_monte_carlo<R>(
     };
     let min_ending_treasury = ending_treasuries.iter().copied().min().unwrap_or(0);
     let max_ending_treasury = ending_treasuries.iter().copied().max().unwrap_or(0);
-    let elapsed_wall_time_ms = start_wall.elapsed().as_millis();
 
     MonteCarloSummary {
         total_runs: runs,
@@ -116,6 +110,5 @@ pub(crate) fn summarize_monte_carlo<R>(
         min_ending_treasury,
         max_ending_treasury,
         total_completed_transitions: total_completed,
-        elapsed_wall_time_ms,
     }
 }
