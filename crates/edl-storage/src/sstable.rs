@@ -1,8 +1,8 @@
 use crate::bloom::BloomFilter;
 use crate::error::StorageError;
 use crate::manifest::write_atomic;
+use crate::sealer::EnvelopeSealer;
 use crate::StorageEntry;
-use edl_kms::{EncryptedEnvelopeFooter, EnvelopeEngine, KmsError};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ pub struct IndexEntry {
 #[derive(Debug)]
 pub struct SSTableWriter {
     path: PathBuf,
-    envelope_engine: Option<Arc<EnvelopeEngine>>,
+    envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
 }
 
 impl SSTableWriter {
@@ -34,7 +34,7 @@ impl SSTableWriter {
         }
     }
 
-    pub fn new_encrypted(path: impl AsRef<Path>, envelope_engine: Arc<EnvelopeEngine>) -> Self {
+    pub fn new_encrypted(path: impl AsRef<Path>, envelope_engine: Arc<dyn EnvelopeSealer>) -> Self {
         Self {
             path: path.as_ref().to_path_buf(),
             envelope_engine: Some(envelope_engine),
@@ -134,10 +134,9 @@ impl SSTableWriter {
         if let Some(ref engine) = self.envelope_engine {
             // Envelope encrypt the entire SSTable payload and write atomically.
             let aad = self.path.file_name().unwrap_or_default().to_string_lossy();
-            let (ciphertext, envelope_footer) =
-                engine.encrypt_payload(&plaintext_sst, aad.as_bytes())?;
+            let (ciphertext, footer_bytes) =
+                engine.seal(&plaintext_sst, aad.as_bytes())?;
 
-            let footer_bytes = envelope_footer.encode();
             let mut framed = Vec::with_capacity(ciphertext.len() + footer_bytes.len() + 12);
             framed.extend_from_slice(&ciphertext);
             framed.extend_from_slice(&footer_bytes);
@@ -173,7 +172,7 @@ impl SSTableReader {
 
     pub fn open_with_kms(
         path: impl AsRef<Path>,
-        envelope_engine: Option<Arc<EnvelopeEngine>>,
+        envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
     ) -> Result<Self, StorageError> {
         let path = path.as_ref().to_path_buf();
         let mut file = File::open(&path)?;
@@ -190,7 +189,7 @@ impl SSTableReader {
         let magic = u64::from_le_bytes(magic_bytes);
 
         if magic == SST_ENCRYPTED_MAGIC {
-            let engine = envelope_engine.ok_or(StorageError::Kms(KmsError::DecryptionFailed))?;
+            let engine = envelope_engine.ok_or_else(|| StorageError::Encryption("Envelope decryption failed: missing sealer".into()))?;
 
             // Read footer_len (4 bytes before magic)
             file.seek(SeekFrom::End(-12))?;
@@ -208,14 +207,12 @@ impl SSTableReader {
             let mut footer_bytes = vec![0u8; footer_len];
             file.read_exact(&mut footer_bytes)?;
 
-            let footer = EncryptedEnvelopeFooter::decode(&footer_bytes)?;
-
             file.seek(SeekFrom::Start(0))?;
             let mut ciphertext = vec![0u8; ciphertext_len];
             file.read_exact(&mut ciphertext)?;
 
             let aad = path.file_name().unwrap_or_default().to_string_lossy();
-            let decrypted_sst = engine.decrypt_payload(&ciphertext, &footer, aad.as_bytes())?;
+            let decrypted_sst = engine.unseal(&ciphertext, &footer_bytes, aad.as_bytes())?;
 
             Self::parse_from_bytes(path, decrypted_sst, true)
         } else {

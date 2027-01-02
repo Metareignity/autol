@@ -1,6 +1,6 @@
 use crate::error::StorageError;
 use crate::sstable::{SSTableReader, SSTableWriter};
-use edl_kms::EnvelopeEngine;
+use crate::sealer::EnvelopeSealer;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::path::Path;
@@ -52,7 +52,7 @@ impl Compactor {
     pub fn compact_with_kms(
         sstables: &mut [SSTableReader],
         out_path: impl AsRef<Path>,
-        envelope_engine: Option<Arc<EnvelopeEngine>>,
+        envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
     ) -> Result<SSTableReader, StorageError> {
         if sstables.is_empty() {
             let writer = if let Some(engine) = envelope_engine {

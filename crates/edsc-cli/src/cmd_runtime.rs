@@ -481,10 +481,12 @@ pub(crate) fn handle_runtime_cmd(cmd: Commands) -> Option<Commands> {
                         };
                         kms_arc = Some(Arc::clone(&provider));
                         active_kms_key_id = Some(key_id.to_string());
-                        let envelope = std::sync::Arc::new(edl_kms::EnvelopeEngine::new(
-                            provider,
-                            key_id.to_string(),
-                        ));
+                        let envelope = edsc_cli::kms_sealer::KmsEnvelopeSealer::into_arc(
+                            std::sync::Arc::new(edl_kms::EnvelopeEngine::new(
+                                provider,
+                                key_id.to_string(),
+                            )),
+                        );
                         match edl_storage::StorageEngine::open_encrypted(
                             root_data_dir.join("lsm_storage"),
                             envelope,

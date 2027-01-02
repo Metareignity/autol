@@ -1,6 +1,6 @@
 use crate::error::StorageError;
+use crate::sealer::EnvelopeSealer;
 use crate::StorageEntry;
-use edl_kms::{EncryptedEnvelopeFooter, EnvelopeEngine, KmsError};
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
 use std::io::{BufReader, BufWriter, Read, Write};
@@ -19,7 +19,7 @@ pub struct DurableWal {
     path: PathBuf,
     writer: BufWriter<File>,
     current_offset: u64,
-    envelope_engine: Option<Arc<EnvelopeEngine>>,
+    envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
 }
 
 impl DurableWal {
@@ -31,14 +31,14 @@ impl DurableWal {
     /// Opens or creates a KMS envelope-encrypted durable WAL at the specified path.
     pub fn open_encrypted(
         path: impl AsRef<Path>,
-        envelope_engine: Arc<EnvelopeEngine>,
+        envelope_engine: Arc<dyn EnvelopeSealer>,
     ) -> Result<Self, StorageError> {
         Self::open_internal(path, Some(envelope_engine))
     }
 
     fn open_internal(
         path: impl AsRef<Path>,
-        envelope_engine: Option<Arc<EnvelopeEngine>>,
+        envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
     ) -> Result<Self, StorageError> {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
@@ -90,9 +90,8 @@ impl DurableWal {
             raw_entry.extend_from_slice(&val_len.to_le_bytes());
             raw_entry.extend_from_slice(val_bytes);
 
-            // Encrypt using envelope engine
-            let (ciphertext, footer) = engine.encrypt_payload(&raw_entry, b"wal-entry")?;
-            let footer_bytes = footer.encode();
+            // Encrypt using envelope sealer
+            let (ciphertext, footer_bytes) = engine.seal(&raw_entry, b"wal-entry")?;
 
             let mut enc_record = Vec::new();
             enc_record.push(OP_ENCRYPTED);
@@ -146,7 +145,7 @@ impl DurableWal {
     /// - Record lengths are bounded against remaining file size and [`MAX_WAL_RECORD_BYTES`].
     pub fn recover_with_kms(
         path: impl AsRef<Path>,
-        envelope_engine: Option<Arc<EnvelopeEngine>>,
+        envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
     ) -> Result<Vec<StorageEntry>, StorageError> {
         let path = path.as_ref();
         let file = match File::open(path) {
@@ -207,7 +206,7 @@ impl DurableWal {
             if op == OP_ENCRYPTED {
                 let engine = envelope_engine
                     .as_ref()
-                    .ok_or(StorageError::Kms(KmsError::DecryptionFailed))?;
+                    .ok_or_else(|| StorageError::Encryption("Envelope decryption failed: missing sealer".into()))?;
 
                 if record_bytes.len() < 7 {
                     return Err(StorageError::Serialization(
@@ -227,10 +226,9 @@ impl DurableWal {
                     ));
                 }
                 let footer_bytes = &record_bytes[3..footer_end];
-                let footer = EncryptedEnvelopeFooter::decode(footer_bytes)?;
                 let ciphertext = &record_bytes[ciphertext_offset..];
 
-                let decrypted = engine.decrypt_payload(ciphertext, &footer, b"wal-entry")?;
+                let decrypted = engine.unseal(ciphertext, footer_bytes, b"wal-entry")?;
                 entries.push(parse_wal_entry(&decrypted)?);
             } else {
                 entries.push(parse_wal_entry(&record_bytes)?);

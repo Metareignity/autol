@@ -5,10 +5,12 @@ edition = "2021"
 license = "FSL-1.1-Apache-2.0"
 
 [dependencies]
-edl-kms = { path = "../edl-kms" }
 serde = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+edl-kms = { path = "../edl-kms" }
 
 [lints]
 workspace = true

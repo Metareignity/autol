@@ -3,7 +3,7 @@ use edl_ir::{
     DynamicWeight, EnterprisePetriNet, Place, PlaceId, PlaceKind, SpendArc, Transition,
     TransitionId, TransitionTargetKind,
 };
-use edl_kms::{EnvelopeEngine, KmsError, MockKmsProvider};
+use edl_kms::{EnvelopeEngine, MockKmsProvider};
 use edl_linker::CyberneticPetriNet;
 use edl_parser::parse_edl;
 use edl_proof::{ProofError, StateSpaceModelChecker};
@@ -143,7 +143,9 @@ fn test_gauntlet_forensic_sstable_bitflip_tamper_detection() {
 
     let kms_provider = Arc::new(MockKmsProvider::new());
     kms_provider.provision_random_kek("master-kek-001");
-    let envelope_engine = Arc::new(EnvelopeEngine::new(kms_provider, "master-kek-001"));
+    let envelope_engine = edsc_cli::kms_sealer::KmsEnvelopeSealer::into_arc(Arc::new(
+        EnvelopeEngine::new(kms_provider, "master-kek-001"),
+    ));
 
     let storage = StorageEngine::open_encrypted(&temp_dir, envelope_engine.clone()).expect("open storage");
 
@@ -192,8 +194,9 @@ fn test_gauntlet_forensic_sstable_bitflip_tamper_detection() {
         "Tampered ciphertext bit must be caught by AEAD integrity tag on open!"
     );
     match reopen_result.unwrap_err() {
-        edl_storage::StorageError::Kms(KmsError::DecryptionFailed) => {}
-        other => panic!("Expected Kms(DecryptionFailed), got {:?}", other),
+        edl_storage::StorageError::Encryption(msg)
+            if msg == edl_kms::KmsError::DecryptionFailed.to_string() => {}
+        other => panic!("Expected Encryption(DecryptionFailed), got {:?}", other),
     }
 
     let _ = fs::remove_dir_all(&temp_dir);

@@ -6,7 +6,7 @@ use crate::manifest::{
 use crate::memtable::MemTable;
 use crate::sstable::{SSTableReader, SSTableWriter};
 use crate::wal::DurableWal;
-use edl_kms::EnvelopeEngine;
+use crate::sealer::EnvelopeSealer;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
@@ -25,7 +25,7 @@ pub struct StorageEngine {
     next_sst_id: Arc<Mutex<u64>>,
     memtable_threshold: usize,
     compaction_threshold: usize,
-    envelope_engine: Option<Arc<EnvelopeEngine>>,
+    envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
 }
 
 impl StorageEngine {
@@ -37,14 +37,14 @@ impl StorageEngine {
     /// Opens or creates a KMS envelope-encrypted LSM-Tree storage engine in `data_dir`.
     pub fn open_encrypted(
         data_dir: impl AsRef<Path>,
-        envelope_engine: Arc<EnvelopeEngine>,
+        envelope_engine: Arc<dyn EnvelopeSealer>,
     ) -> Result<Self, StorageError> {
         Self::open_internal(data_dir, Some(envelope_engine))
     }
 
     fn open_internal(
         data_dir: impl AsRef<Path>,
-        envelope_engine: Option<Arc<EnvelopeEngine>>,
+        envelope_engine: Option<Arc<dyn EnvelopeSealer>>,
     ) -> Result<Self, StorageError> {
         let data_dir = data_dir.as_ref().to_path_buf();
         fs::create_dir_all(&data_dir)?;

@@ -11,6 +11,7 @@ pub mod http_client;
 pub mod ide_connect;
 pub mod instance_lock;
 pub mod k8s_client;
+pub mod kms_sealer;
 pub mod lsp;
 pub mod mcp_runner;
 pub mod payment_sim;

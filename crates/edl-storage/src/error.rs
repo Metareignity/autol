@@ -18,7 +18,7 @@ pub enum StorageError {
     Serialization(String),
 
     #[error("KMS envelope encryption error: {0}")]
-    Kms(#[from] edl_kms::KmsError),
+    Encryption(String),
 
     #[error("Lock poisoning error: {0}")]
     LockPoisoned(String),

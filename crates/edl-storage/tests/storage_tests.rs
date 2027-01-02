@@ -131,13 +131,34 @@ fn test_storage_engine_lsm_flush_compaction_and_lookup() {
 
 #[test]
 fn test_encrypted_storage_engine_zero_plaintext_at_rest() {
-    use edl_kms::{EnvelopeEngine, MockKmsProvider};
+    use edl_kms::{EncryptedEnvelopeFooter, EnvelopeEngine, MockKmsProvider};
+    use edl_storage::EnvelopeSealer;
     use std::sync::Arc;
+
+    #[derive(Debug)]
+    struct TestKmsSealer(Arc<EnvelopeEngine>);
+    impl EnvelopeSealer for TestKmsSealer {
+        fn seal(&self, plaintext: &[u8], aad: &[u8]) -> Result<(Vec<u8>, Vec<u8>), edl_storage::StorageError> {
+            let (ct, footer) = self
+                .0
+                .encrypt_payload(plaintext, aad)
+                .map_err(|e| edl_storage::StorageError::Encryption(e.to_string()))?;
+            Ok((ct, footer.encode()))
+        }
+        fn unseal(&self, ciphertext: &[u8], footer: &[u8], aad: &[u8]) -> Result<Vec<u8>, edl_storage::StorageError> {
+            let decoded = EncryptedEnvelopeFooter::decode(footer)
+                .map_err(|e| edl_storage::StorageError::Encryption(e.to_string()))?;
+            self.0
+                .decrypt_payload(ciphertext, &decoded, aad)
+                .map_err(|e| edl_storage::StorageError::Encryption(e.to_string()))
+        }
+    }
 
     let dir = temp_storage_dir("kms_encrypted_lsm");
     let kms = Arc::new(MockKmsProvider::new());
     let kek_id = kms.provision_random_kek("enterprise-kek-finance-2026");
-    let envelope_engine = Arc::new(EnvelopeEngine::new(kms.clone(), kek_id));
+    let envelope_engine: Arc<dyn EnvelopeSealer> =
+        Arc::new(TestKmsSealer(Arc::new(EnvelopeEngine::new(kms.clone(), kek_id))));
 
     let secret_key = b"treasury:vault:0001";
     let secret_val = b"HIGHLY_CONFIDENTIAL_100_MILLION_USD_DEPOSIT";
