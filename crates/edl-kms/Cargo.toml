@@ -8,10 +8,7 @@ license = "FSL-1.1-Apache-2.0"
 edl-crypto = { path = "../edl-crypto" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 chacha20poly1305 = { workspace = true }
-hmac = { workspace = true }
-subtle = { workspace = true }
 rand = { workspace = true }
 thiserror = { workspace = true }
 
