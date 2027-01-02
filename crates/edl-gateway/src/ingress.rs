@@ -26,7 +26,7 @@ pub fn execute_atomic_transition(
     kernel: &mut LiveCloudKernel,
     tid: TransitionId,
     passed: bool,
-) -> Result<(), String> {
+) -> Result<(), crate::GatewayError> {
     let receipt = kernel.try_lock_and_dispatch(tid)?;
     kernel.commit_transition_completion(&receipt, passed, 0.1)?;
     Ok(())
@@ -66,6 +66,13 @@ pub struct IngressDispatcher;
 
 impl IngressDispatcher {
     pub fn process_event(
+        kernel: &mut LiveCloudKernel,
+        event: &IngressWebhookEvent,
+    ) -> Result<IngressActionReport, crate::GatewayError> {
+        Self::process_event_inner(kernel, event).map_err(crate::GatewayError::Domain)
+    }
+
+    fn process_event_inner(
         kernel: &mut LiveCloudKernel,
         event: &IngressWebhookEvent,
     ) -> Result<IngressActionReport, String> {
@@ -633,7 +640,7 @@ impl IngressDispatcher {
                         return match execute_atomic_transition(kernel, tid, true) {
                             Ok(()) => Ok(report(format!("ROUTED {name}"), affected, Some(tid.0))),
                             Err(_) if *tolerant => Ok(report(format!("ROUTED {name} (nothing to advance)"), affected, None)),
-                            Err(e) => Err(e),
+                            Err(e) => Err(e.to_string()),
                         };
                     }
                 }

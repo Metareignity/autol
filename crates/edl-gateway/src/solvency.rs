@@ -51,6 +51,17 @@ impl SolvencyGuard {
         spend_cap: Option<&(String, i128)>,
         tool_cost: Option<&(String, i128)>,
         kernel: &Arc<RwLock<LiveCloudKernel>>,
+    ) -> Result<(), crate::GatewayError> {
+        self.check_and_deduct_tool_spend_inner(actor_name, spend_cap, tool_cost, kernel)
+            .map_err(crate::GatewayError::Domain)
+    }
+
+    fn check_and_deduct_tool_spend_inner(
+        &self,
+        actor_name: &str,
+        spend_cap: Option<&(String, i128)>,
+        tool_cost: Option<&(String, i128)>,
+        kernel: &Arc<RwLock<LiveCloudKernel>>,
     ) -> Result<(), String> {
         let canonical_actor = Self::canonical_actor(actor_name);
         if canonical_actor.is_empty() {

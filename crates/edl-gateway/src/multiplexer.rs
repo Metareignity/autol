@@ -343,7 +343,11 @@ pub fn interpolate_env_placeholders(raw: &str) -> String {
 }
 
 /// Parses an HTTP JSON-RPC MCP response (`application/json` or Streamable-HTTP `text/event-stream`).
-pub fn parse_mcp_jsonrpc_http_body(body: &str) -> Result<Value, String> {
+pub fn parse_mcp_jsonrpc_http_body(body: &str) -> Result<Value, crate::GatewayError> {
+    parse_mcp_jsonrpc_http_body_inner(body).map_err(crate::GatewayError::Domain)
+}
+
+fn parse_mcp_jsonrpc_http_body_inner(body: &str) -> Result<Value, String> {
     let trimmed = body.trim();
     if trimmed.is_empty() {
         return Err("Empty HTTP response body from upstream MCP server".to_string());
@@ -598,12 +602,19 @@ impl McpMultiplexer {
         &self,
         config: McpUpstreamConfig,
         transport: Arc<dyn UpstreamTransport>,
-    ) -> Result<usize, String> {
+    ) -> Result<usize, crate::GatewayError> {
         self.register_upstreams_batch(std::iter::once((config, transport)))
     }
 
     /// Registers one or more upstream MCP servers in one lock acquisition pass.
-    pub fn register_upstreams_batch<I>(&self, entries: I) -> Result<usize, String>
+    pub fn register_upstreams_batch<I>(&self, entries: I) -> Result<usize, crate::GatewayError>
+    where
+        I: IntoIterator<Item = (McpUpstreamConfig, Arc<dyn UpstreamTransport>)>,
+    {
+        self.register_upstreams_batch_inner(entries).map_err(crate::GatewayError::Domain)
+    }
+
+    fn register_upstreams_batch_inner<I>(&self, entries: I) -> Result<usize, String>
     where
         I: IntoIterator<Item = (McpUpstreamConfig, Arc<dyn UpstreamTransport>)>,
     {
@@ -866,7 +877,11 @@ impl McpMultiplexer {
     }
 
     /// Dispatches a tool call to the matching upstream transport
-    pub fn call_tool(&self, namespaced_name: &str, arguments: &Value) -> Result<Value, String> {
+    pub fn call_tool(&self, namespaced_name: &str, arguments: &Value) -> Result<Value, crate::GatewayError> {
+        self.call_tool_inner(namespaced_name, arguments).map_err(crate::GatewayError::Domain)
+    }
+
+    fn call_tool_inner(&self, namespaced_name: &str, arguments: &Value) -> Result<Value, String> {
         if let Ok(catalog_lock) = self.catalog.read() {
             let tool = catalog_lock.get(namespaced_name).or_else(|| {
                 let normalized = namespaced_name.replace(':', &self.namespace_separator);
@@ -919,7 +934,11 @@ impl McpMultiplexer {
 
     /// Loads stdio and remote HTTP MCP upstreams from `mcp_upstreams.json` content.
     /// Per-server registration failures are collected as warnings so healthy hubs stay online.
-    pub fn from_upstreams_json(raw_json: &str) -> Result<(Self, Vec<String>), String> {
+    pub fn from_upstreams_json(raw_json: &str) -> Result<(Self, Vec<String>), crate::GatewayError> {
+        Self::from_upstreams_json_inner(raw_json).map_err(crate::GatewayError::Domain)
+    }
+
+    fn from_upstreams_json_inner(raw_json: &str) -> Result<(Self, Vec<String>), String> {
         let v: Value = serde_json::from_str(raw_json)
             .map_err(|e| format!("Failed to parse upstreams JSON: {}", e))?;
         let sep = v

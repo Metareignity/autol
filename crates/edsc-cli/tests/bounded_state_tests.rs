@@ -70,7 +70,7 @@ fn ingress_ids_are_forgotten_by_age_and_stale_events_are_refused() {
     k.wal = WalJournal::with_disk_persistence(wal.clone());
 
     IngressDispatcher::process_event(&mut k, &pay("evt_1", Some(0))).unwrap();
-    assert!(IngressDispatcher::process_event(&mut k, &pay("evt_1", Some(0))).unwrap_err().starts_with("DUPLICATE_INGRESS_EVENT"));
+    assert!(IngressDispatcher::process_event(&mut k, &pay("evt_1", Some(0))).unwrap_err().to_string().starts_with("DUPLICATE_INGRESS_EVENT"));
 
     // 40 days later (window 30): a new event evicts the old id...
     k.advance_clock(40.0 * DAY).unwrap();
@@ -78,7 +78,7 @@ fn ingress_ids_are_forgotten_by_age_and_stale_events_are_refused() {
     assert!(!k.processed_ingress_events.contains("evt_1"), "forgotten after the window");
     // ...and a re-sent copy of it is refused as stale, never booked twice.
     let err = IngressDispatcher::process_event(&mut k, &pay("evt_1", Some(0))).unwrap_err();
-    assert!(err.starts_with("STALE_INGRESS_EVENT"), "{err}");
+    assert!(err.to_string().starts_with("STALE_INGRESS_EVENT"), "{err}");
 
     let replayed = kernel().recover_from_disk(None, Some(&wal)).expect("replays");
     assert_eq!(replayed.processed_ingress_events, k.processed_ingress_events);

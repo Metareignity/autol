@@ -632,7 +632,8 @@ fn disk_shard_index_builds_reopens_ranks_and_executes_unpromoted_lazy_tools() {
     assert!(mplex.has_tool("shopify__get_order"));
     // Calling an unpromoted tool validates its schema cleanly before touching HTTP
     let err = mplex.call_tool("shopify__get_order", &json!({})).unwrap_err();
-    assert!(err.contains("INVALID_CONNECTOR_ARGS") && err.contains("order_id"), "got: {}", err);
+    let err_str = err.to_string();
+    assert!(err_str.contains("INVALID_CONNECTOR_ARGS") && err_str.contains("order_id"), "got: {}", err_str);
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -865,7 +866,7 @@ fn multi_protocol_runners_fail_closed_by_default_and_route_safely_when_enabled()
         .with_local_runners_enabled(false)
         .call_tool("run_container", &json!({ "args": ["redis-cli", "PING"] }))
         .unwrap_err();
-    assert!(err.contains("RUNNER_DISABLED"), "expected fail-closed error, got: {}", err);
+    assert!(err.to_string().contains("RUNNER_DISABLED"), "expected fail-closed error, got: {}", err);
     assert!(rec_proc.recorded_calls().is_empty());
 
     // 2. Shell binaries are strictly forbidden in SandboxedProcessRunner
@@ -877,7 +878,7 @@ fn multi_protocol_runners_fail_closed_by_default_and_route_safely_when_enabled()
             timeout_ms: 1000,
         })
         .unwrap_err();
-    assert!(shell_err.contains("RUNNER_SHELL_FORBIDDEN"), "got: {}", shell_err);
+    assert!(shell_err.to_string().contains("RUNNER_SHELL_FORBIDDEN"), "got: {}", shell_err);
 
     // 3. Enabled container runner builds read-only capability-dropped docker invocation
     let c_res = BuiltinConnectorTransport::new("dkr_redis")

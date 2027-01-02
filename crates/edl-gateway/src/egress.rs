@@ -27,7 +27,11 @@ pub struct EgressDispatcher;
 
 
 impl EgressDispatcher {
-    pub fn dispatch(req: &EgressDispatchRequest) -> Result<EgressDispatchResult, String> {
+    pub fn dispatch(req: &EgressDispatchRequest) -> Result<EgressDispatchResult, crate::GatewayError> {
+        Self::dispatch_inner(req).map_err(crate::GatewayError::Domain)
+    }
+
+    fn dispatch_inner(req: &EgressDispatchRequest) -> Result<EgressDispatchResult, String> {
         match req.target_tool.as_str() {
             "coolify" => Self::dispatch_coolify(req),
             "mcp" => Self::dispatch_mcp(req),
@@ -165,6 +169,15 @@ impl EgressDispatcher {
 
     /// Dispatches an actuator based on a declarative ActuatorBinding from SubstrateManifest
     pub fn dispatch_actuator(
+        actuator: &ActuatorBinding,
+        transition_id: u32,
+        context_payload: Value,
+    ) -> Result<EgressDispatchResult, crate::GatewayError> {
+        Self::dispatch_actuator_inner(actuator, transition_id, context_payload)
+            .map_err(crate::GatewayError::Domain)
+    }
+
+    fn dispatch_actuator_inner(
         actuator: &ActuatorBinding,
         transition_id: u32,
         context_payload: Value,

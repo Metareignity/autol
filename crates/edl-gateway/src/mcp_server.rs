@@ -107,7 +107,11 @@ impl McpServer {
     }
 
     /// Handles incoming MCP JSON-RPC 2.0 requests
-    pub fn handle_request(&self, req_bytes: &[u8]) -> Result<JsonRpcResponse, String> {
+    pub fn handle_request(&self, req_bytes: &[u8]) -> Result<JsonRpcResponse, crate::GatewayError> {
+        self.handle_request_inner(req_bytes).map_err(crate::GatewayError::Domain)
+    }
+
+    fn handle_request_inner(&self, req_bytes: &[u8]) -> Result<JsonRpcResponse, String> {
         let req: JsonRpcRequest = serde_json::from_slice(req_bytes)
             .map_err(|e| format!("MCP_INVALID_JSONRPC_PAYLOAD: {}", e))?;
 

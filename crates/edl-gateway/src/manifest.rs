@@ -79,12 +79,14 @@ fn default_env() -> String {
 }
 
 impl SubstrateManifest {
-    pub fn from_json_str(json: &str) -> Result<Self, String> {
-        serde_json::from_str(json).map_err(|e| format!("SUBSTRATE_MANIFEST_JSON_PARSE_ERROR: {}", e))
+    pub fn from_json_str(json: &str) -> Result<Self, crate::GatewayError> {
+        serde_json::from_str(json)
+            .map_err(|e| crate::GatewayError::Domain(format!("SUBSTRATE_MANIFEST_JSON_PARSE_ERROR: {}", e)))
     }
 
-    pub fn to_json_string(&self) -> Result<String, String> {
-        serde_json::to_string_pretty(self).map_err(|e| format!("SUBSTRATE_MANIFEST_SERIALIZE_ERROR: {}", e))
+    pub fn to_json_string(&self) -> Result<String, crate::GatewayError> {
+        serde_json::to_string_pretty(self)
+            .map_err(|e| crate::GatewayError::Domain(format!("SUBSTRATE_MANIFEST_SERIALIZE_ERROR: {}", e)))
     }
 
     pub fn find_sensor_by_route(&self, route: &str) -> Option<&SensorBinding> {

@@ -38,16 +38,18 @@ pub fn verify_webhook_timestamp_window(
     event_ts_sec: i64,
     now_sec: i64,
     max_skew_sec: i64,
-) -> Result<(), String> {
+) -> Result<(), crate::GatewayError> {
     if max_skew_sec < 0 {
-        return Err("INVALID_TIMESTAMP_WINDOW: max_skew_sec must be non-negative".to_string());
+        return Err(crate::GatewayError::Domain(
+            "INVALID_TIMESTAMP_WINDOW: max_skew_sec must be non-negative".to_string(),
+        ));
     }
     let delta = event_ts_sec.saturating_sub(now_sec).unsigned_abs();
     if delta > max_skew_sec as u64 {
-        return Err(format!(
+        return Err(crate::GatewayError::Domain(format!(
             "STALE_OR_FUTURE_WEBHOOK_TIMESTAMP: delta {}s exceeds allowed window {}s",
             delta, max_skew_sec
-        ));
+        )));
     }
     Ok(())
 }
@@ -193,7 +195,11 @@ impl IdempotencyLedger {
 
     /// Returns Ok(()) if the key is fresh, Err if it has already been processed or could not be
     /// durably persisted (`fsync`).
-    pub fn check_and_record(&self, key: &str) -> Result<(), String> {
+    pub fn check_and_record(&self, key: &str) -> Result<(), crate::GatewayError> {
+        self.check_and_record_inner(key).map_err(crate::GatewayError::Domain)
+    }
+
+    fn check_and_record_inner(&self, key: &str) -> Result<(), String> {
         let now = current_unix_sec();
         if let Some(ttl) = self.max_age_sec {
             let should_prune = self
@@ -263,7 +269,11 @@ pub struct IngressSanitizer;
 
 
 impl IngressSanitizer {
-    pub fn sanitize_json(body_bytes: &[u8]) -> Result<Value, String> {
+    pub fn sanitize_json(body_bytes: &[u8]) -> Result<Value, crate::GatewayError> {
+        Self::sanitize_json_inner(body_bytes).map_err(crate::GatewayError::Domain)
+    }
+
+    fn sanitize_json_inner(body_bytes: &[u8]) -> Result<Value, String> {
         let raw_val: Value = serde_json::from_slice(body_bytes)
             .map_err(|e| format!("MALFORMED_INGRESS_JSON: {}", e))?;
 

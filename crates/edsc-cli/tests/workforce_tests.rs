@@ -132,7 +132,7 @@ fn review_must_be_independent_and_a_rejection_never_pays() {
     // quality 0: every reviewed delivery is rejected.
     let mut market = SandboxMarket::new(vec![worker(0.5, 0)], "colluder");
     let err = market.run(&mut k, 0).unwrap_err();
-    assert!(err.starts_with("REVIEW_NOT_INDEPENDENT"), "same driver as the maker: {err}");
+    assert!(err.to_string().starts_with("REVIEW_NOT_INDEPENDENT"), "same driver as the maker: {err}");
     let pending: Vec<u64> = k.pending_reviews.keys().copied().collect();
     assert_eq!(pending.len(), 1, "the deliverable still waits");
     assert!(k.review_task(pending[0], "contractor", true).unwrap_err().to_string().starts_with("REVIEW_NOT_INDEPENDENT"));

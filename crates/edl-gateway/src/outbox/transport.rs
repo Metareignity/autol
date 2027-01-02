@@ -252,7 +252,11 @@ pub(crate) fn execute_with_oauth_retry(
 }
 
 /// Parses `scheme://host[:port]/...` into `(scheme, lowercase_host, port)` cleanly.
-pub fn parse_endpoint_origin(endpoint: &str) -> Result<(&'static str, String, u16), String> {
+pub fn parse_endpoint_origin(endpoint: &str) -> Result<(&'static str, String, u16), crate::GatewayError> {
+    parse_endpoint_origin_inner(endpoint).map_err(crate::GatewayError::Domain)
+}
+
+fn parse_endpoint_origin_inner(endpoint: &str) -> Result<(&'static str, String, u16), String> {
     let trimmed = endpoint.trim();
     let lower = trimmed.to_ascii_lowercase();
     let (scheme, scheme_len, default_port) = if lower.starts_with("https://") {

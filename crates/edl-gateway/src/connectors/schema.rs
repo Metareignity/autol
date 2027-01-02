@@ -544,6 +544,16 @@ pub fn validate_arguments_against_schema(
     action_name: &str,
     schema: &Value,
     args: &Value,
+) -> Result<(), crate::GatewayError> {
+    validate_arguments_against_schema_inner(tool_id, action_name, schema, args)
+        .map_err(crate::GatewayError::Domain)
+}
+
+fn validate_arguments_against_schema_inner(
+    tool_id: &str,
+    action_name: &str,
+    schema: &Value,
+    args: &Value,
 ) -> Result<(), String> {
     let Some(arg_obj) = args.as_object() else {
         return Err(format!(

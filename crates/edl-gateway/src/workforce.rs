@@ -43,7 +43,11 @@ impl SandboxMarket {
     }
 
     /// Runs the next brief for `worker` (index) end to end.
-    pub fn run(&mut self, k: &mut LiveCloudKernel, worker: usize) -> Result<SandboxOutcome, String> {
+    pub fn run(&mut self, k: &mut LiveCloudKernel, worker: usize) -> Result<SandboxOutcome, crate::GatewayError> {
+        self.run_inner(k, worker).map_err(crate::GatewayError::Domain)
+    }
+
+    fn run_inner(&mut self, k: &mut LiveCloudKernel, worker: usize) -> Result<SandboxOutcome, String> {
         let w = self.workers.get(worker).cloned().ok_or("unknown sandbox worker")?;
         let claim = k.claim_task(&w.actor)?;
         let done_at = claim.leased_at_sec + w.hours_per_task * 3600.0;

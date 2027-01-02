@@ -30,6 +30,8 @@ pub enum GatewayError {
     RouteNotFound(String),
     #[error("GATEWAY_ERROR: {0}")]
     General(String),
+    #[error("{0}")]
+    Domain(String),
 }
 
 impl From<String> for GatewayError {
@@ -554,7 +556,7 @@ impl Gateway {
                     .map(|d| d.as_secs() as i64)
                     .unwrap_or(0);
                 verify_webhook_timestamp_window(ts_val, now_sec, max_skew)
-                    .map_err(GatewayError::InvalidSignature)?;
+                    .map_err(|e| GatewayError::InvalidSignature(e.to_string()))?;
             } else if self.require_webhook_timestamp && !forge_delivery_present {
                 return Err(GatewayError::InvalidSignature(
                     "MISSING_WEBHOOK_TIMESTAMP: x-webhook-timestamp header is required".to_string(),
@@ -720,7 +722,7 @@ impl Gateway {
     ) -> Result<IngressActionReport, GatewayError> {
         // 2. Membrane Sanitization
         let sanitized: Value = IngressSanitizer::sanitize_json(body)
-            .map_err(GatewayError::SanitizationFailed)?;
+            .map_err(|e| GatewayError::SanitizationFailed(e.to_string()))?;
 
         // 3. Idempotency Key Extraction & Checking
         let event_id = sanitized
@@ -747,7 +749,7 @@ impl Gateway {
 
         self.idempotency
             .check_and_record(&event_id)
-            .map_err(GatewayError::DuplicateEvent)?;
+            .map_err(|e| GatewayError::DuplicateEvent(e.to_string()))?;
 
         // 4. Resolve Event Type (supports explicit event_type/type as well as Gitea/GitHub `<event>.<action>`)
         let event_type = sanitized
@@ -792,7 +794,7 @@ impl Gateway {
         // 5. Atomic Microkernel Ingress Dispatch
         let mut k = self.kernel.write().unwrap_or_else(|e| e.into_inner());
         IngressDispatcher::process_event(&mut k, &event)
-            .map_err(GatewayError::KernelError)
+            .map_err(|e| GatewayError::KernelError(e.to_string()))
     }
 
     pub fn handle_egress(
@@ -808,7 +810,7 @@ impl Gateway {
             reg.check_egress(&req.target_tool, &[], false, now_unix)
                 .map_err(|e| GatewayError::General(e.to_string()))?;
         }
-        EgressDispatcher::dispatch(req).map_err(GatewayError::KernelError)
+        EgressDispatcher::dispatch(req).map_err(|e| GatewayError::KernelError(e.to_string()))
     }
 
     /// Validates, formats, and atomically records an outbound dispatch into the crash-safe outbox,
@@ -874,7 +876,7 @@ impl Gateway {
                                 "mcp_tool_execution",
                                 attr.as_deref(),
                             )
-                            .map_err(GatewayError::General)?;
+                            .map_err(|e| GatewayError::General(e.to_string()))?;
                         }
                     }
                     match mplex.call_tool(&req.action, &req.payload) {
@@ -904,9 +906,9 @@ impl Gateway {
                                 "mcp",
                                 &req.payload,
                                 now_sec,
-                                Some(&e),
+                                Some(&e.to_string()),
                             );
-                            return Err(GatewayError::General(e));
+                            return Err(GatewayError::General(e.to_string()));
                         }
                     }
                 }
@@ -975,10 +977,10 @@ impl Gateway {
             }
         }
 
-        let res = EgressDispatcher::dispatch(req).map_err(GatewayError::KernelError)?;
+        let res = EgressDispatcher::dispatch(req).map_err(|e| GatewayError::KernelError(e.to_string()))?;
         self.outbox
             .enqueue_dispatch(&res, now_sec, max_attempts)
-            .map_err(GatewayError::General)?;
+            .map_err(|e| GatewayError::General(e.to_string()))?;
         Ok(res)
     }
 
@@ -1001,7 +1003,7 @@ impl Gateway {
         let raw = serde_json::to_vec(submission)
             .map_err(|e| GatewayError::SanitizationFailed(e.to_string()))?;
         let _sanitized = IngressSanitizer::sanitize_json(&raw)
-            .map_err(GatewayError::SanitizationFailed)?;
+            .map_err(|e| GatewayError::SanitizationFailed(e.to_string()))?;
 
         // Report kinds are channels; the design maps them to states.
         let channel = match submission.channel {
@@ -1028,7 +1030,7 @@ impl Gateway {
                 .map_err(|e| GatewayError::General(e.to_string()))?;
             let count = k
                 .inject_tokens(routed_place, 1)
-                .map_err(GatewayError::KernelError)?;
+                .map_err(|e| GatewayError::KernelError(e.to_string()))?;
             let id = format!(
                 "rep-{}-{}",
                 submission.source_dept.trim().to_ascii_lowercase(),
@@ -1082,7 +1084,7 @@ impl Gateway {
         if let Some(ref manifest) = self.manifest {
             if let Some(actuator) = manifest.find_actuator_for_transition(transition_repr) {
                 let res = EgressDispatcher::dispatch_actuator(actuator, transition_id, context)
-                    .map_err(GatewayError::KernelError)?;
+                    .map_err(|e| GatewayError::KernelError(e.to_string()))?;
                 return Ok(Some(res));
             }
         }

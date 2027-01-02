@@ -123,7 +123,7 @@ fn without_usage_records_a_bill_follows_the_work_and_never_breaches_the_floor() 
     let before = treasury(&k);
     let huge = json!({ "supplier": "hetzner", "amount_usd": 5000 });
     let err = IngressDispatcher::process_event(&mut k, &event("billing", "bill.received", "hetzner_2", huge)).unwrap_err();
-    assert!(err.contains("FLOOR"), "{err}");
+    assert!(err.to_string().contains("FLOOR"), "{err}");
     assert_eq!(treasury(&k), before);
 }
 

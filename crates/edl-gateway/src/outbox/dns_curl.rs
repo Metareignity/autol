@@ -245,6 +245,13 @@ impl DnsPinnedCurlTransport {
     pub fn validate_and_resolve(
         &self,
         endpoint: &str,
+    ) -> Result<(String, u16, SocketAddr), crate::GatewayError> {
+        self.validate_and_resolve_inner(endpoint).map_err(crate::GatewayError::Domain)
+    }
+
+    fn validate_and_resolve_inner(
+        &self,
+        endpoint: &str,
     ) -> Result<(String, u16, SocketAddr), String> {
         let (scheme, host, port) = parse_endpoint_origin(endpoint)?;
         if is_cloud_metadata_or_unspecified_host(&host) {
@@ -277,7 +284,7 @@ impl DnsPinnedCurlTransport {
                 }
                 Ok(())
             } else {
-                Self::validate_socket_addr(addr)
+                Self::validate_socket_addr_inner(addr)
             }
         };
 
@@ -303,7 +310,11 @@ impl DnsPinnedCurlTransport {
         Ok((host, port, addrs[0]))
     }
 
-    pub fn validate_socket_addr(addr: &SocketAddr) -> Result<(), String> {
+    pub fn validate_socket_addr(addr: &SocketAddr) -> Result<(), crate::GatewayError> {
+        Self::validate_socket_addr_inner(addr).map_err(crate::GatewayError::Domain)
+    }
+
+    fn validate_socket_addr_inner(addr: &SocketAddr) -> Result<(), String> {
         if Self::is_forbidden_ip(addr.ip()) {
             return Err(format!(
                 "SSRF_RESOLVED_IP_BLOCKED: Address '{}' resolves to forbidden internal/metadata range",

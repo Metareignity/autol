@@ -271,6 +271,15 @@ impl TransactionalOutbox {
         res: &EgressDispatchResult,
         now_sec: f64,
         max_attempts: u32,
+    ) -> Result<OutboxEntry, crate::GatewayError> {
+        self.enqueue_dispatch_inner(res, now_sec, max_attempts).map_err(crate::GatewayError::Domain)
+    }
+
+    fn enqueue_dispatch_inner(
+        &self,
+        res: &EgressDispatchResult,
+        now_sec: f64,
+        max_attempts: u32,
     ) -> Result<OutboxEntry, String> {
         let scrubbed_body_str = edl_compliance::redact_luhn_pans(&res.outbound_payload.to_string());
         let safe_body: Value = serde_json::from_str(&scrubbed_body_str)
@@ -336,6 +345,21 @@ impl TransactionalOutbox {
         payload: &Value,
         now_sec: f64,
         error: Option<&str>,
+    ) -> Result<OutboxEntry, crate::GatewayError> {
+        self.record_execution_receipt_inner(transition_id, target_tool, action, protocol, payload, now_sec, error)
+            .map_err(crate::GatewayError::Domain)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_execution_receipt_inner(
+        &self,
+        transition_id: u32,
+        target_tool: &str,
+        action: &str,
+        protocol: &str,
+        payload: &Value,
+        now_sec: f64,
+        error: Option<&str>,
     ) -> Result<OutboxEntry, String> {
         let scrubbed_str = edl_compliance::redact_luhn_pans(&payload.to_string());
         let safe_body: Value = serde_json::from_str(&scrubbed_str).unwrap_or_else(|_| payload.clone());
@@ -375,6 +399,14 @@ impl TransactionalOutbox {
     }
 
     pub fn drain_ready(
+        &self,
+        transport: &dyn EgressHttpTransport,
+        now_sec: f64,
+    ) -> Result<OutboxDrainReport, crate::GatewayError> {
+        self.drain_ready_inner(transport, now_sec).map_err(crate::GatewayError::Domain)
+    }
+
+    fn drain_ready_inner(
         &self,
         transport: &dyn EgressHttpTransport,
         now_sec: f64,

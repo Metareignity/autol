@@ -79,7 +79,8 @@ pub(super) fn try_route_gateway_with_claims(
                         edl_gateway::GatewayError::KernelError(s) => (422, s),
                         edl_gateway::GatewayError::UnsupportedTool(s) => (404, s),
                         edl_gateway::GatewayError::RouteNotFound(s) => (404, s),
-                        edl_gateway::GatewayError::General(s) => (500, s),
+                        edl_gateway::GatewayError::General(s)
+                        | edl_gateway::GatewayError::Domain(s) => (500, s),
                     };
 
                     to_json(status, json!({ "error": msg }))
