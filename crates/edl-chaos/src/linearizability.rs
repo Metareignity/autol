@@ -26,7 +26,7 @@ pub struct LinearizabilityChecker;
 
 impl LinearizabilityChecker {
     /// Validates an event history of concurrent reads and writes against linearizability rules.
-    pub fn verify_kv_history(events: &[OpEvent]) -> Result<(), String> {
+    pub fn verify_kv_history(events: &[OpEvent]) -> Result<(), crate::ChaosError> {
         let mut committed_state: HashMap<String, (String, u64)> = HashMap::new();
 
         // Sort events by completion time
@@ -48,23 +48,23 @@ impl LinearizabilityChecker {
                         if *write_time <= event.start_time {
                             if let Some(ref observed) = event.observed_val {
                                 if observed != expected_val {
-                                    return Err(format!(
+                                    return Err(crate::ChaosError::LinearizabilityViolation(format!(
                                         "Linearizability violation on key '{}': expected '{}' (committed at {}), but read observed '{}' at [{}, {}]",
                                         key, expected_val, write_time, observed, event.start_time, event.end_time
-                                    ));
+                                    )));
                                 }
                             } else {
-                                return Err(format!(
+                                return Err(crate::ChaosError::LinearizabilityViolation(format!(
                                     "Linearizability violation on key '{}': key exists with value '{}', but read observed None at {}",
                                     key, expected_val, event.start_time
-                                ));
+                                )));
                             }
                         }
                     } else if event.observed_val.is_some() {
-                        return Err(format!(
+                        return Err(crate::ChaosError::LinearizabilityViolation(format!(
                             "Linearizability violation on key '{}': key was never written, but read observed value",
                             key
-                        ));
+                        )));
                     }
                 }
             }

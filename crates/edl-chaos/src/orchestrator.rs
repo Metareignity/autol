@@ -53,7 +53,7 @@ impl ChaosOrchestrator {
     }
 
     /// Run the chaos simulation across `total_ticks`.
-    pub fn run_simulation(&mut self, total_ticks: u64) -> Result<ChaosReport, String> {
+    pub fn run_simulation(&mut self, total_ticks: u64) -> Result<ChaosReport, crate::ChaosError> {
         let mut faults_count = 0;
         let mut split_brains_prevented = 0;
         let mut successful_writes = 0;

@@ -62,7 +62,7 @@ fn test_linearizability_checker_detects_stale_read() {
     ];
 
     let err = LinearizabilityChecker::verify_kv_history(&events).unwrap_err();
-    assert!(err.contains("Linearizability violation"));
+    assert!(err.to_string().contains("Linearizability violation"));
 }
 
 #[test]
